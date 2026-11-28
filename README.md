@@ -18,6 +18,10 @@ Foundry VTT module for v14. Requires [usedtp Logger](https://github.com/usedtp/u
 - **Hotkeys:** set one for each mode in Configure Controls > Wall Movement Toggle.
 - **Report a problem:** right-click either button, then Report error or Report unclear. The report includes the mode, scene and wall counts, and shows in usedtp Logger > Open logs.
 
+## Self-test
+
+On the first load of each new version, usedtp Logger runs a self-test on a hidden scene: both modes, collision through walls and doors, the dnd5e token rule, and exact restore. The GM gets a whispered result.
+
 ## Install
 
 In Foundry: Add-on Modules > Install Module > paste the manifest URL:

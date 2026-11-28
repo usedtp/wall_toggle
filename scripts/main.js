@@ -1,4 +1,5 @@
 import { log } from "./diag.mjs";
+import { suite } from "./selftest.mjs";
 
 const MODULE = "wall-movement-toggle";
 let busy = false;
@@ -93,7 +94,13 @@ function attachReportMenu(root) {
   ], { jQuery: false, fixed: true });
 }
 
-Hooks.once("ready", () => log().info("ready"));
+Hooks.once("ready", () => {
+  log().info("ready");
+  game.modules.get(MODULE).api = { getMode, setMode, reportContext };
+  try {
+    (game.modules.get("usedtp-logger")?.api ?? globalThis.UsedtpLogger)?.selfTest?.register(MODULE, suite, { title: "Wall Movement Toggle" });
+  } catch (err) { log().error("self-test register", err); }
+});
 
 Hooks.on("renderSceneControls", (app, html) => {
   if (!game.user.isGM) return;

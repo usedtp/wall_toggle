@@ -80,4 +80,18 @@ assert(opened[0]?.cat === "unclear" && opened[0].ctx.scene === "s1" && "mode" in
 await menus[0].items[0].onClick();
 assert(opened[1]?.cat === "error", "error report opens");
 
+// Ready: exposes the api and registers the live self-test with usedtp Logger.
+{
+  const registered = [];
+  const mod = {};
+  const prevGet = game.modules.get;
+  game.modules.get = id => id === "usedtp-logger"
+    ? { api: { register: () => ({ info() {}, error() {}, warn() {} }), selfTest: { register: (m, fn, o) => registered.push({ m, fn, o }) } } }
+    : id === "wall-movement-toggle" ? mod : null;
+  hooks.ready.forEach(f => f());
+  assert(registered[0]?.m === "wall-movement-toggle" && typeof registered[0].fn === "function", "self-test registered");
+  assert(typeof mod.api?.setMode === "function" && typeof mod.api?.getMode === "function", "api exposed");
+  game.modules.get = prevGet;
+}
+
 console.log(process.exitCode ? "FAILED" : "all passed");
