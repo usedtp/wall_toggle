@@ -15,11 +15,14 @@ export async function suite(t) {
   const { NONE, NORMAL } = CONST.WALL_MOVEMENT_TYPES;
   const S = CONST.WALL_SENSE_TYPES.NORMAL;
   const DOOR = CONST.WALL_DOOR_TYPES.DOOR;
-  const [wall, door, open] = await scene.createEmbeddedDocuments("Wall", [
+  const madeWalls = await scene.createEmbeddedDocuments("Wall", [
     { c: [500, 100, 500, 450], move: NORMAL, sight: S, light: S, sound: S },
     { c: [500, 450, 500, 550], move: NORMAL, sight: S, light: S, sound: S, door: DOOR, ds: CONST.WALL_DOOR_STATES.CLOSED },
     { c: [100, 800, 400, 800], move: NONE, sight: S, light: S, sound: S }
   ]);
+  const wallByC = c => madeWalls.find(w => w.c.join() === c.join());
+  const wall = wallByC([500, 100, 500, 450]), door = wallByC([500, 450, 500, 550]), open = wallByC([100, 800, 400, 800]);
+  if (!wall || !door || !open) throw new Error("a wall was not made");
   const moves = () => [wall, door, open].map(w => scene.walls.get(w.id).move);
   const sights = () => [wall, door, open].map(w => scene.walls.get(w.id).sight);
   const before = { moves: moves(), sights: sights() };
