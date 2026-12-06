@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- Self-test only: finds items and walls by name or position, not by the order they were made in. No change to the module.
+
 ## 1.3.0
 - Live self-test, run by usedtp Logger once after each update in the GM's browser, on a hidden scene: walls mode lets movement through walls but not closed doors, walls and doors mode frees the door, sight is never touched, dnd5e tokens stop blocking, and toggling off restores every wall exactly.
 - `game.modules.get("wall-movement-toggle").api`: `getMode(scene)`, `setMode(mode)`, `reportContext()`.

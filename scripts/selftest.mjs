@@ -15,11 +15,14 @@ export async function suite(t) {
   const { NONE, NORMAL } = CONST.WALL_MOVEMENT_TYPES;
   const S = CONST.WALL_SENSE_TYPES.NORMAL;
   const DOOR = CONST.WALL_DOOR_TYPES.DOOR;
-  const [wall, door, open] = await scene.createEmbeddedDocuments("Wall", [
+  const madeWalls = await scene.createEmbeddedDocuments("Wall", [
     { c: [500, 100, 500, 450], move: NORMAL, sight: S, light: S, sound: S },
     { c: [500, 450, 500, 550], move: NORMAL, sight: S, light: S, sound: S, door: DOOR, ds: CONST.WALL_DOOR_STATES.CLOSED },
     { c: [100, 800, 400, 800], move: NONE, sight: S, light: S, sound: S }
   ]);
+  const wallByC = c => madeWalls.find(w => w.c.join() === c.join());
+  const wall = wallByC([500, 100, 500, 450]), door = wallByC([500, 450, 500, 550]), open = wallByC([100, 800, 400, 800]);
+  if (!wall || !door || !open) throw new Error("a wall was not made");
   const moves = () => [wall, door, open].map(w => scene.walls.get(w.id).move);
   const sights = () => [wall, door, open].map(w => scene.walls.get(w.id).sight);
   const before = { moves: moves(), sights: sights() };
@@ -53,8 +56,8 @@ export async function suite(t) {
   });
 
   await t.step("dnd5e: other tokens stop blocking while a mode is on", async () => {
-    const found = new Set(["occupied"]);
-    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: scene } }, {}, found);
+    const found = new Set([{ document: { id: "test-occupant" } }]); // both documents need an id: Flight Plan's rider hook (linked) removes entries when both ids are undefined
+    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { id: "test-mover", parent: scene } }, {}, found);
     t.equal(found.size, 0, "blocking tokens cleared");
   });
 
@@ -65,8 +68,8 @@ export async function suite(t) {
     t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
     t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
     await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
-    const found = new Set(["occupied"]);
-    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: scene } }, {}, found);
+    const found = new Set([{ document: { id: "test-occupant" } }]); // both documents need an id: Flight Plan's rider hook (linked) removes entries when both ids are undefined
+    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { id: "test-mover", parent: scene } }, {}, found);
     t.equal(found.size, 1, "tokens block again");
   });
 }
