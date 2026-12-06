@@ -56,7 +56,7 @@ export async function suite(t) {
   });
 
   await t.step("dnd5e: other tokens stop blocking while a mode is on", async () => {
-    const found = new Set(["occupied"]);
+    const found = new Set([{ document: { id: "test-occupant" } }]); // object entry: Flight Plan's rider hook removes entries without a document
     Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: scene } }, {}, found);
     t.equal(found.size, 0, "blocking tokens cleared");
   });
@@ -68,7 +68,7 @@ export async function suite(t) {
     t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
     t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
     await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
-    const found = new Set(["occupied"]);
+    const found = new Set([{ document: { id: "test-occupant" } }]); // object entry: Flight Plan's rider hook removes entries without a document
     Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: scene } }, {}, found);
     t.equal(found.size, 1, "tokens block again");
   });
