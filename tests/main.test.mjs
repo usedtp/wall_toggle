@@ -131,3 +131,12 @@ test("report menu: GM only, attached once, opens reports with scene context", as
   assert.equal(reports[0].data.walls, 5);
   assert.equal(reports[1]?.msg, "error");
 });
+
+test("without usedtp Logger a report says it was not saved (WT-10)", async () => {
+  const { log } = await import("../scripts/diag.mjs");
+  const keep = globalThis.UsedtpLogger;
+  globalThis.UsedtpLogger = undefined;
+  try {
+    assert.equal(await log().report("error", {}), "not-saved");
+  } finally { globalThis.UsedtpLogger = keep; }
+});

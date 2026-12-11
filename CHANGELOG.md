@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+- Uses usedtp Logger's shipped adapter (scripts/diag.mjs from its template). Without usedtp Logger, a report now says it was not saved instead of claiming it was queued.
+- Requires usedtp Logger 1.9.0 or newer.
+
 ## 1.5.0
 - usedtp Logger can dry-run a branch of this module: scripts/selftest.mjs exports `dryRunSetup()`, and the self-test drives the scripts/core.mjs next to it.
 - Self-test split into three parts ("walls", "all", "dnd5e") that each start and end with the mode off, so one part can be run or resumed alone.

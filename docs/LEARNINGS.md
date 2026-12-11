@@ -27,3 +27,8 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - scripts/core.mjs: mode switch, GM request, wall sync, report context; nothing runs on import. scripts/main.mjs: hooks, buttons, hotkeys, api only. scripts/id.mjs: the module id. (2026-12-11)
 - The self-test imports ./core.mjs, so the installed suite drives the installed core and a logger dry run (`UsedtpLogger.selfTest.dryRun({ repo: "wall_toggle", sha })`) drives the branch core. The createWall/updateWall and dnd5e hooks stay the installed module's in a dry run: a branch change to them shows only after a release. (2026-12-11)
 - tests/selftest.test.mjs runs the live suite on the mock with a fake `t` (collision from wall segments). Change it when a step is added. (2026-12-11)
+
+## Logger adapter (1.6.0)
+- scripts/diag.mjs is usedtp-logger templates/diag.mjs with only MODULE_ID and TITLE set; CI checks it because the logger minimum is 1.9.0. It reaches the logger through `UsedtpLogger.forModule`, so tests/helpers/env.mjs bridges forModule to the kit's logger stub. (2026-12-11, 2 tests failed until bridged)
+- WT-10 bug: the old adapter's fallback `report()` answered "queued" when usedtp Logger was missing and nothing was kept. The template answers "not-saved". Source: Foundry modules review (shared template fault). (2026-12-11)
+- Self-test and world state (backlog item 10): the suite works only on the kit's sandbox scene and sandbox actors, and sets no world setting; a non-active GM's toggle sends the sandbox scene id, so nothing outside the sandbox changes. (2026-12-11, read of scripts/selftest.mjs and core.mjs)
