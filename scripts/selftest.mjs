@@ -3,6 +3,9 @@
  * On a hidden scene with a plain wall, a door, a wall that already lets movement through and a sight-only setting:
  * walls mode, switch to walls-and-doors mode, exact restore, collision, a wall drawn while a mode is on, and on
  * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it).
+ * Features "walls", "all" and "dnd5e" each start and end with the mode off, so `only` and `resume` can run one.
+ * The suite drives the core.mjs next to it: the installed one normally, the branch one in a logger dry run. The wall
+ * and dnd5e hooks stay the installed module's in a dry run (main.mjs is not loaded twice).
  */
 
 /**
@@ -28,10 +31,15 @@ async function probePath(mover, occupant) {
 }
 
 import { MODULE_ID as MODULE } from "./id.mjs";
+import * as core from "./core.mjs";
+
+/** For usedtp Logger's dry run of a branch: the suite bound to this copy's core.mjs. */
+export function dryRunSetup() {
+  return { suite, title: "Wall Movement Toggle" };
+}
 
 export async function suite(t) {
-  const api = game.modules.get(MODULE)?.api;
-  if (!api?.setMode) return t.skip("module api not found");
+  const api = core;
   const scene = await t.scene({ width: 1000, height: 1000, grid: { size: 100 } });
   await t.waitFor(() => canvas.scene?.id === scene.id && canvas.ready, { timeout: 15000, message: "sandbox scene on the canvas" });
 
@@ -68,61 +76,88 @@ export async function suite(t) {
     t.ok(r.fired > 0, "dnd5e calls dnd5e.determineOccupiedGridSpaceBlocking when a path crosses a creature");
     return r;
   };
-  let drawn = null;
   const left = { x: 300, y: 300 }, right = { x: 700, y: 300 };
   const leftDoor = { x: 300, y: 500 }, rightDoor = { x: 700, y: 500 };
 
-  await t.step("walls block movement before any toggle", async () => {
-    t.ok(blocked(left, right), "wall blocks");
-    t.ok(blocked(leftDoor, rightDoor), "closed door blocks");
-  });
-
-  await t.step("dnd5e: a hostile creature blocks the path before any toggle", async () => {
-    const before = await probe();
-    t.ok(before.blockers > 0, "dnd5e finds the hostile creature as a blocker");
-  });
-
-  await t.step("walls mode: walls stop blocking, closed doors still block, sight untouched", async () => {
-    await api.setMode("walls");
-    await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
-    t.equal(scene.walls.get(wall.id).move, NONE, "wall lets movement through");
-    t.equal(scene.walls.get(door.id).move, NORMAL, "door still blocks");
-    t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
-    await t.waitFor(() => !blocked(left, right), { message: "no collision through the wall" });
-    t.ok(blocked(leftDoor, rightDoor), "collision at the closed door");
-  });
-
-  await t.step("switching to walls and doors frees the door too", async () => {
-    await api.setMode("all");
-    await t.waitFor(() => api.getMode(scene) === "all", { message: "mode all" });
-    t.equal(scene.walls.get(door.id).move, NONE, "door lets movement through");
-    await t.waitFor(() => !blocked(leftDoor, rightDoor), { message: "no collision through the door" });
-  });
-
-  await t.step("a wall drawn while a mode is on lets movement through", async () => {
-    [drawn] = await scene.createEmbeddedDocuments("Wall", [{ c: [600, 600, 900, 600], move: NORMAL, sight: S, light: S, sound: S }]);
-    await t.waitFor(() => scene.walls.get(drawn.id)?.move === NONE, { message: "new wall opened by the mode" });
-    t.ok((scene.getFlag(MODULE, "saved") ?? []).some(([id, move]) => id === drawn.id && move === NORMAL), "new wall's original saved");
-  });
-
-  await t.step("dnd5e: the creature does not block the path while a mode is on", async () => {
-    const on = await probe();
-    t.equal(on.blockers, 0, "no blocking creature left while the mode is on");
-    t.ok(!on.constrained, "path through the creature's square is not cut short");
-  });
-
-  await t.step("toggling off restores every wall exactly", async () => {
+  const off = async () => {
     await api.setMode(null);
-    await t.waitFor(() => !api.getMode(scene), { message: "mode cleared" });
-    t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
-    t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
-    t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
-    await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
-    t.equal(scene.walls.get(drawn.id).move, NORMAL, "wall drawn during the mode blocks again");
+    await t.waitFor(() => !api.getMode(scene), { message: "mode off" });
+  };
+
+  await t.feature("walls", async () => {
+    await t.step("walls block movement before any toggle", async () => {
+      await off();
+      t.ok(blocked(left, right), "wall blocks");
+      t.ok(blocked(leftDoor, rightDoor), "closed door blocks");
+    });
+
+    await t.step("walls mode: walls stop blocking, closed doors still block, sight untouched", async () => {
+      await api.setMode("walls");
+      await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
+      t.equal(scene.walls.get(wall.id).move, NONE, "wall lets movement through");
+      t.equal(scene.walls.get(door.id).move, NORMAL, "door still blocks");
+      t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
+      await t.waitFor(() => !blocked(left, right), { message: "no collision through the wall" });
+      t.ok(blocked(leftDoor, rightDoor), "collision at the closed door");
+    });
+
+    await t.step("toggling walls mode off restores every wall exactly", async () => {
+      await off();
+      t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
+      t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
+      t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
+      await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
+    });
   });
 
-  await t.step("dnd5e: the creature blocks the path again", async () => {
-    const off = await probe();
-    t.ok(off.blockers > 0, "dnd5e finds the hostile creature as a blocker");
+  await t.feature("all", async () => {
+    let drawn = null;
+    await t.step("switching from walls to walls and doors frees the door too", async () => {
+      await off();
+      await api.setMode("walls");
+      await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
+      await api.setMode("all");
+      await t.waitFor(() => api.getMode(scene) === "all", { message: "mode all" });
+      t.equal(scene.walls.get(wall.id).move, NONE, "wall lets movement through");
+      t.equal(scene.walls.get(door.id).move, NONE, "door lets movement through");
+      await t.waitFor(() => !blocked(leftDoor, rightDoor), { message: "no collision through the door" });
+    });
+
+    await t.step("a wall drawn while a mode is on lets movement through", async () => {
+      [drawn] = await scene.createEmbeddedDocuments("Wall", [{ c: [600, 600, 900, 600], move: NORMAL, sight: S, light: S, sound: S }]);
+      await t.waitFor(() => scene.walls.get(drawn.id)?.move === NONE, { message: "new wall opened by the mode" });
+      t.ok((scene.getFlag(MODULE, "saved") ?? []).some(([id, move]) => id === drawn.id && move === NORMAL), "new wall's original saved");
+    });
+
+    await t.step("toggling off restores every wall exactly", async () => {
+      await off();
+      t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
+      t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
+      t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
+      await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
+      if (drawn) t.equal(scene.walls.get(drawn.id).move, NORMAL, "wall drawn during the mode blocks again");
+    });
+  });
+
+  await t.feature("dnd5e", async () => {
+    await t.step("dnd5e: a hostile creature blocks the path with no mode on", async () => {
+      await off();
+      const r = await probe();
+      t.ok(r.blockers > 0, "dnd5e finds the hostile creature as a blocker");
+    });
+
+    await t.step("dnd5e: the creature does not block the path while a mode is on", async () => {
+      await api.setMode("walls");
+      await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
+      const r = await probe();
+      t.equal(r.blockers, 0, "no blocking creature left while the mode is on");
+      t.ok(!r.constrained, "path through the creature's square is not cut short");
+    });
+
+    await t.step("dnd5e: the creature blocks the path again after the mode is off", async () => {
+      await off();
+      const r = await probe();
+      t.ok(r.blockers > 0, "dnd5e finds the hostile creature as a blocker");
+    });
   });
 }

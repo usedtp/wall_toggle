@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { setup, MODULE, NONE, NORMAL, DOOR } from "./helpers/env.mjs";
 
 const env = setup();
-const { _test } = await import("../scripts/main.mjs");
+await import("../scripts/main.mjs");
+const _test = await import("../scripts/core.mjs");
 before(async () => {
   await env.fire("init");
   game.modules.get = (prev => id => id === MODULE ? (env.mod ??= { id }) : prev(id))(game.modules.get);
