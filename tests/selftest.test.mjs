@@ -53,7 +53,7 @@ test("the self-test passes walls and all, and does not run dnd5e off dnd5e", asy
   CONST.WALL_SENSE_TYPES = { NORMAL: 20 };
   CONST.WALL_DOOR_STATES = { CLOSED: 0 };
   CONFIG.Canvas = { polygonBackends: { move: { testCollision: (a, b) =>
-    [...env.scene.walls].some(w => w.move !== NONE && cross(a, b, { x: w.c[0], y: w.c[1] }, { x: w.c[2], y: w.c[3] })) } } };
+    [...canvas.scene.walls].some(w => w.move !== NONE && cross(a, b, { x: w.c[0], y: w.c[1] }, { x: w.c[2], y: w.c[3] })) } } };
   const t = fakeKit();
   await selftest.suite(t);
   const failed = t.steps.filter(s => s.pass === false);
