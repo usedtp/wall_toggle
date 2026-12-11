@@ -1,0 +1,20 @@
+{
+  "WMT": {
+    "key": {
+      "walls": { "name": "Toggle walls (doors still block)", "hint": "Walls stop blocking movement on the current scene. Closed doors still block. Press again to restore." },
+      "all": { "name": "Toggle walls and doors", "hint": "Walls and closed doors stop blocking movement on the current scene. Press again to restore." }
+    },
+    "tool": {
+      "walls": "Walls Don't Block (doors still block). Right-click to report.",
+      "all": "Walls and Doors Don't Block. Right-click to report."
+    },
+    "menu": { "error": "Report error", "unclear": "Report unclear" },
+    "notice": {
+      "all": "Walls, doors and tokens no longer block movement.",
+      "walls": "Walls and tokens no longer block movement. Doors still do.",
+      "off": "Walls, doors and tokens block movement again."
+    },
+    "failed": "Wall Movement Toggle failed. The error is in usedtp Logger.",
+    "noGM": "Wall Movement Toggle: no active GM could make the change. Try again."
+  }
+}

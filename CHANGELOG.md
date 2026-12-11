@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+- Safer mode switch: one scene write and one wall write. If the wall write fails, the mode and saved list are put back, so no original wall setting is lost.
+- Toggles from an Assistant GM are made by the active GM, one at a time, so two GMs toggling at once can no longer overwrite the saved walls.
+- Walls drawn while a mode is on stop blocking too, and are restored when the mode is turned off. A wall edited to block during a mode keeps that setting at restore.
+- The toolbar buttons redraw even when a toggle is ignored, so they never show a mode the scene is not in.
+- Self-test: on dnd5e, checks a real path between a friendly and a hostile creature (dnd5e must still call its token blocking hook); also checks a wall drawn during a mode.
+- Text moved to lang/en.json (same wording). Entry file renamed to scripts/main.mjs.
+- Requires usedtp Logger 1.8.0 or newer (GM requests).
+
 ## 1.3.1
 - Self-test only: finds items and walls by name or position, not by the order they were made in. No change to the module.
 
