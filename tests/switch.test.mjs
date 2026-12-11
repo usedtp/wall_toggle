@@ -183,3 +183,36 @@ test("every string the module shows is in lang/en.json", async () => {
   for (const n of ["all", "walls", "off"]) assert.notEqual(game.i18n.localize(`WMT.notice.${n}`), `WMT.notice.${n}`);
   for (const m of ["walls", "all"]) for (const f of ["name", "hint"]) assert.notEqual(game.i18n.localize(`WMT.key.${m}.${f}`), `WMT.key.${m}.${f}`);
 });
+
+test("when the active GM's change fails, the Assistant GM is warned and it is logged", async () => {
+  env.fresh(WALLS);
+  env.notes.length = env.logged.length = 0;
+  env.failWallUpdate = 1;
+  await asGM2(() => api().setMode("all"));
+  assert.equal(env.mode(), null);
+  assert.equal(env.state(), ORIG);
+  assert.ok(env.notes.some(n => n.type === "warning" && n.message === game.i18n.localize("WMT.noGM")));
+  assert.ok(env.logged.some(e => e.level === "warn" && e.msg === "toggle not done by the active GM"));
+});
+
+test("without usedtp Logger's GM helper, the Assistant GM's toggle is refused with a warning", async () => {
+  env.fresh(WALLS);
+  const logger = globalThis.UsedtpLogger; // the kit's logger api, also game.modules.get("usedtp-logger").api
+  const gm = logger.gm;
+  logger.gm = undefined;
+  env.notes.length = env.logged.length = 0;
+  try {
+    await asGM2(() => api().setMode("all"));
+  } finally { logger.gm = gm; }
+  assert.equal(env.mode(), null);
+  assert.ok(env.notes.some(n => n.type === "warning"));
+  assert.equal(env.entryData(env.logged.find(e => e.msg === "toggle not done by the active GM"))?.reason, "no-helper");
+});
+
+test("an unknown mode through the api changes nothing", async () => {
+  env.fresh(WALLS);
+  await api().setMode("doors");
+  assert.equal(env.mode(), null);
+  assert.equal(env.state(), ORIG);
+  assert.equal(env.sceneWrites + env.wallWrites, 0);
+});
