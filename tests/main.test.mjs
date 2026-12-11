@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setup, MODULE, NONE, NORMAL, DOOR } from "./helpers/env.mjs";
 
 const env = setup();
-await import("../scripts/main.js");
+await import("../scripts/main.mjs");
 before(() => env.fire("init"));
 
 const WALLS = [["w1", NORMAL], ["w2", NORMAL], ["d1", NORMAL, DOOR], ["d2", NORMAL, 2], ["n1", NONE]];
@@ -116,7 +116,7 @@ test("report menu: GM only, attached once, opens reports with scene context", as
   env.setUser("p1");
   await env.fire("renderSceneControls", {}, root);
   assert.equal(menus.length, 0);
-  env.setUser("gm");
+  env.setUser("gm1");
   await env.fire("renderSceneControls", {}, root);
   await env.fire("renderSceneControls", {}, root);
   assert.equal(menus.length, 1);

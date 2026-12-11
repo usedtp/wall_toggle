@@ -6,7 +6,8 @@ Foundry VTT module for v14. Requires [usedtp Logger](https://github.com/usedtp/u
 - dnd5e: other creatures' tokens stop blocking movement too, in both modes.
 - Sight, light and sound walls are untouched.
 - Every wall's original setting is saved and restored exactly.
-- GM and Assistant GM only.
+- GM and Assistant GM only. An Assistant GM's toggle is made by the active GM, so two GMs never overwrite each other.
+- Walls drawn while a mode is on follow the mode and are restored with the rest.
 - Players get a notice when it changes.
 
 ## Use
@@ -33,6 +34,10 @@ https://github.com/usedtp/wall_toggle/releases/latest/download/module.json
 ## Note
 
 A token moved through a wall gets vision on the other side, so players can see areas behind walls while the toggle is on.
+
+## Names
+
+The repository is `wall_toggle`; the Foundry module id is `wall-movement-toggle`. Logs, flags and `game.modules` use the id; GitHub URLs and the usedtp Logger dry run use the repository name.
 
 ## Errors
 

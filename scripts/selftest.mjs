@@ -1,10 +1,33 @@
 /*
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
  * On a hidden scene with a plain wall, a door, a wall that already lets movement through and a sight-only setting:
- * walls mode, switch to walls-and-doors mode, exact restore, collision, and the dnd5e token blocking hook.
+ * walls mode, switch to walls-and-doors mode, exact restore, collision, a wall drawn while a mode is on, and on
+ * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it).
  */
 
-const MODULE = "wall-movement-toggle";
+/**
+ * Ask Foundry for the straight path from the mover's square through the occupant's square, counting dnd5e's calls
+ * of its blocking hook and how many blockers were left after every listener ran (this listener is added last).
+ */
+async function probePath(mover, occupant) {
+  const token = mover.object;
+  if (typeof token?.constrainMovementPath !== "function") return { missing: "Token#constrainMovementPath" };
+  const g = mover.parent.grid.size;
+  const point = x => ({ x, y: mover._source.y, elevation: 0, width: mover.width, height: mover.height, shape: mover.shape, action: "walk", snapped: true, explicit: true, checkpoint: true });
+  const seen = { fired: 0, blockers: 0 };
+  const id = Hooks.on("dnd5e.determineOccupiedGridSpaceBlocking", (space, tok, options, found) => {
+    seen.fired++;
+    seen.blockers += found?.size ?? 0;
+  });
+  try {
+    const [path, constrained] = token.constrainMovementPath([point(mover._source.x), point(occupant._source.x + g)], {});
+    return { ...seen, constrained: !!constrained, end: path?.at(-1)?.x };
+  } finally {
+    Hooks.off("dnd5e.determineOccupiedGridSpaceBlocking", id);
+  }
+}
+
+import { MODULE_ID as MODULE } from "./id.mjs";
 
 export async function suite(t) {
   const api = game.modules.get(MODULE)?.api;
@@ -30,12 +53,33 @@ export async function suite(t) {
     const backend = CONFIG.Canvas.polygonBackends.move;
     return !!backend.testCollision(a, b, { type: "move", mode: "any" });
   };
+  // dnd5e: a friendly mover and a hostile occupant side by side on row 9, clear of the walls above.
+  let mover = null, occupant = null;
+  if (game.system.id === "dnd5e") {
+    const friend = await t.actor({ name: "WMT Mover", type: "npc", prototypeToken: { disposition: CONST.TOKEN_DISPOSITIONS.FRIENDLY } });
+    const foe = await t.actor({ name: "WMT Occupant", type: "npc", prototypeToken: { disposition: CONST.TOKEN_DISPOSITIONS.HOSTILE } });
+    mover = await t.token(friend, { x: 100, y: 900 });
+    occupant = await t.token(foe, { x: 200, y: 900 });
+  }
+  const probe = async () => {
+    if (!mover) t.notRun("not dnd5e");
+    const r = await probePath(mover, occupant);
+    if (r.missing) t.notRun(`this Foundry has no ${r.missing}`);
+    t.ok(r.fired > 0, "dnd5e calls dnd5e.determineOccupiedGridSpaceBlocking when a path crosses a creature");
+    return r;
+  };
+  let drawn = null;
   const left = { x: 300, y: 300 }, right = { x: 700, y: 300 };
   const leftDoor = { x: 300, y: 500 }, rightDoor = { x: 700, y: 500 };
 
   await t.step("walls block movement before any toggle", async () => {
     t.ok(blocked(left, right), "wall blocks");
     t.ok(blocked(leftDoor, rightDoor), "closed door blocks");
+  });
+
+  await t.step("dnd5e: a hostile creature blocks the path before any toggle", async () => {
+    const before = await probe();
+    t.ok(before.blockers > 0, "dnd5e finds the hostile creature as a blocker");
   });
 
   await t.step("walls mode: walls stop blocking, closed doors still block, sight untouched", async () => {
@@ -55,10 +99,16 @@ export async function suite(t) {
     await t.waitFor(() => !blocked(leftDoor, rightDoor), { message: "no collision through the door" });
   });
 
-  await t.step("dnd5e: other tokens stop blocking while a mode is on", async () => {
-    const found = new Set([{ document: { id: "test-occupant" } }]); // both documents need an id: Flight Plan's rider hook (linked) removes entries when both ids are undefined
-    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { id: "test-mover", parent: scene } }, {}, found);
-    t.equal(found.size, 0, "blocking tokens cleared");
+  await t.step("a wall drawn while a mode is on lets movement through", async () => {
+    [drawn] = await scene.createEmbeddedDocuments("Wall", [{ c: [600, 600, 900, 600], move: NORMAL, sight: S, light: S, sound: S }]);
+    await t.waitFor(() => scene.walls.get(drawn.id)?.move === NONE, { message: "new wall opened by the mode" });
+    t.ok((scene.getFlag(MODULE, "saved") ?? []).some(([id, move]) => id === drawn.id && move === NORMAL), "new wall's original saved");
+  });
+
+  await t.step("dnd5e: the creature does not block the path while a mode is on", async () => {
+    const on = await probe();
+    t.equal(on.blockers, 0, "no blocking creature left while the mode is on");
+    t.ok(!on.constrained, "path through the creature's square is not cut short");
   });
 
   await t.step("toggling off restores every wall exactly", async () => {
@@ -68,8 +118,11 @@ export async function suite(t) {
     t.equal(JSON.stringify(sights()), JSON.stringify(before.sights), "sight unchanged");
     t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
     await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
-    const found = new Set([{ document: { id: "test-occupant" } }]); // both documents need an id: Flight Plan's rider hook (linked) removes entries when both ids are undefined
-    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { id: "test-mover", parent: scene } }, {}, found);
-    t.equal(found.size, 1, "tokens block again");
+    t.equal(scene.walls.get(drawn.id).move, NORMAL, "wall drawn during the mode blocks again");
+  });
+
+  await t.step("dnd5e: the creature blocks the path again", async () => {
+    const off = await probe();
+    t.ok(off.blockers > 0, "dnd5e finds the hostile creature as a blocker");
   });
 }

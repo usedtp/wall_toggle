@@ -1,7 +1,12 @@
 // Foundry globals for wall_toggle Node tests: the shared usedtp test kit plus scenes with walls, keybindings,
 // scene controls and the self-test register. Call setup() once per test file, before importing scripts:
 // the module registers its hooks on the globals that exist at import time. Call env.fresh() per test.
+import { readFileSync } from "node:fs";
 import { installFoundry } from "usedtp-logger/test-kit";
+
+// The real GM helper from the pinned logger (not in the package exports), as Foundry's usedtp Logger runs it.
+const gmRequest = await import(new URL("../../node_modules/usedtp-logger/scripts/gm-request.mjs", import.meta.url));
+const LANG = JSON.parse(readFileSync(new URL("../../lang/en.json", import.meta.url), "utf8"));
 
 export const MODULE = "wall-movement-toggle";
 export const NONE = 0, NORMAL = 20;
@@ -21,9 +26,15 @@ function expand(changes) {
 
 export function setup(o = {}) {
   const env = installFoundry({
-    users: [{ id: "gm", name: "GM", isGM: true }, { id: "agm", name: "Assistant", isGM: true }, { id: "p1", name: "Player" }],
+    // gm1 sorts first, so it is game.users.activeGM; gm2 is an Assistant GM in another browser.
+    users: [{ id: "gm1", name: "GM", isGM: true }, { id: "gm2", name: "Assistant", isGM: true }, { id: "p1", name: "Player" }],
     ...o
   });
+  gmRequest._reset();
+  globalThis.UsedtpLogger = { gm: { register: gmRequest.registerGMRequest, request: gmRequest.requestGM } };
+  // Real English strings, so tests compare the text players see. A missing key comes back as the key.
+  game.i18n.localize = k => { const v = foundry.utils.getProperty(LANG, k); return typeof v === "string" ? v : k; };
+  game.scenes.get = id => (env.scene?.id === id ? env.scene : undefined);
   CONST.WALL_MOVEMENT_TYPES = { NONE, LIMITED: 10, NORMAL };
   CONST.WALL_DOOR_TYPES = { NONE: 0, DOOR, SECRET: 2 };
   foundry.utils.hasProperty = (obj, p) => foundry.utils.getProperty(obj, p) !== undefined;
@@ -47,7 +58,7 @@ export function setup(o = {}) {
    * throw. Scene and wall writes fire updateScene, updateWall and createWall hooks like Foundry.
    */
   env.fresh = (walls = []) => {
-    env.setUser("gm");
+    env.setUser("gm1");
     env.failWallUpdate = 0;
     env.wallWrites = 0;
     env.sceneWrites = 0;
@@ -67,7 +78,7 @@ export function setup(o = {}) {
       await env.fire("updateScene", scene, expand(changes), {}, game.user.id);
       return scene;
     };
-    scene.updateEmbeddedDocuments = async (type, ups) => {
+    scene.updateEmbeddedDocuments = async (type, ups, options = {}) => {
       if (type !== "Wall") throw new Error(`no ${type}`);
       env.wallWrites++;
       if (env.failWallUpdate && --env.failWallUpdate === 0) throw new Error("wall update refused");
@@ -78,7 +89,7 @@ export function setup(o = {}) {
         const { _id, ...change } = u;
         Object.assign(w, change);
         done.push(w);
-        await env.fire("updateWall", w, change, {}, game.user.id);
+        await env.fire("updateWall", w, change, options, game.user.id);
       }
       return done;
     };
