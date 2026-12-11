@@ -1,0 +1,21 @@
+# Wall Movement Toggle: guide for agents
+
+Foundry VTT v14 module (repo wall_toggle, module id wall-movement-toggle): two GM toolbar buttons and hotkeys that make walls, or walls and doors, stop blocking movement on the current scene and restore them exactly. On dnd5e, tokens stop blocking too while a mode is on. Entry point: scripts/main.mjs. Read the test lines of docs/LEARNINGS.md before changing anything (`grep -n -i -A1 "test\|mock\|kit" docs/LEARNINGS.md`); add a line there for every bug you find or rule you learn.
+
+## Files
+- `core.mjs` the mode switch (`planMode` pure, `setMode`, wall sync, the GM request); nothing runs on import, because a logger dry run loads a branch copy beside the installed one.
+- `main.mjs` hooks, toolbar buttons, hotkeys, report menu, api; `id.mjs` the module id; `selftest.mjs` the live self-test; `diag.mjs` the logger template (change only MODULE_ID and TITLE).
+
+## Tests
+- How to write and run tests: the usedtp testing guide, foundry-testing/TESTING-GUIDE.md in the project's shared folder (/mnt/project-files). Follow it.
+- `npm install` once. `npm test` runs tests/*.test.mjs on node:test and prints only failures.
+- One file while working: `node --test --test-reporter=spec tests/switch.test.mjs`; one test: add `--test-name-pattern "<part of the name>"`.
+- Before each commit: `npm run check` runs what CI runs (syntax, lint, tests, module.json and CHANGELOG, coverage floor).
+- Setup: tests/helpers/env.mjs on the shared kit v2 (`installWorld` from `usedtp-logger/test-kit`); `env.fresh(walls)` per test, the scene under test is `canvas.scene`. Never mock `game`, `ui`, `Hooks`, `foundry` or `CONFIG` in a test file; add what the kit lacks to the helper with a `KIT-GAP:` comment.
+- A hotkey toggle is not awaited by the module: `await env.settle()` after it. Wall syncs run in a queue: `await core.flush()` after a wall create or edit.
+
+## Rules for changes
+- Branch and PR; merge only after the "check / check" CI job passes.
+- Test-only changes merge without a release. A change under scripts/ or lang/ bumps module.json version and adds a CHANGELOG `## x.y.z` entry in the same PR; the release workflow builds the tag, zip and manifest. Never delete, overwrite or re-tag a release.
+- The usedtp-logger pin is the same SHA in package.json and .github/workflows/check.yml (`uses` and `ci-ref`).
+- No player character names anywhere (code, tests, docs, commits).
