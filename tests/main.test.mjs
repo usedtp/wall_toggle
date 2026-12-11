@@ -9,13 +9,10 @@ before(() => env.fire("init"));
 const WALLS = [["w1", NORMAL], ["w2", NORMAL], ["d1", NORMAL, DOOR], ["d2", NORMAL, 2], ["n1", NONE]];
 const ORIG = "w1:20 w2:20 d1:20 d2:20 n1:0";
 const api = () => game.modules.get(MODULE).api;
-/** Wait until a toggle started without await (keybinding) has finished. */
-const settle = async () => { for (let i = 0; i < 50 && api().reportContext().busy; i++) await new Promise(r => setImmediate(r)); };
 
 test("ready exposes the api and registers the self-test", async () => {
-  game.modules.get = (prev => id => id === MODULE ? (prev(id) ?? (env.mod ??= { id })) : prev(id))(game.modules.get);
   await env.fire("ready");
-  assert.equal(env.selfTests[0]?.m, MODULE);
+  assert.equal(env.selfTests[0]?.moduleId, MODULE);
   assert.equal(typeof env.selfTests[0].fn, "function");
   assert.equal(typeof api().setMode, "function");
   assert.equal(typeof api().getMode, "function");
@@ -24,7 +21,7 @@ test("ready exposes the api and registers the self-test", async () => {
 test("walls mode: walls stop blocking, doors still block, button lit", async () => {
   env.fresh(WALLS);
   game.keybindings.reg.toggleWalls.onDown();
-  await settle();
+  await env.settle(); // the hotkey does not await its toggle
   assert.equal(env.state(), "w1:0 w2:0 d1:20 d2:20 n1:0");
   const t = env.tools();
   assert.ok(t.wmtWalls.active && !t.wmtAll.active);
@@ -54,7 +51,7 @@ test("switching walls to all frees doors, and restore is exact", async () => {
 test("a wall deleted while a mode is on is skipped on restore", async () => {
   env.fresh(WALLS);
   await api().setMode("all");
-  env.scene.walls.delete("w2");
+  canvas.scene.walls.delete("w2");
   await api().setMode(null);
   assert.equal(env.state(), "w1:20 d1:20 d2:20 n1:0");
 });
@@ -72,7 +69,7 @@ test("dnd5e: tokens stop blocking only while a mode is on", async () => {
   env.fresh(WALLS);
   const blockers = () => {
     const found = new Set(["x"]);
-    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: env.scene } }, {}, found);
+    Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, { document: { parent: canvas.scene } }, {}, found);
     return found.size;
   };
   assert.equal(blockers(), 1);
@@ -85,9 +82,9 @@ test("dnd5e: tokens stop blocking only while a mode is on", async () => {
 test("a hotkey press on the lit mode restores the walls", async () => {
   env.fresh(WALLS);
   game.keybindings.reg.toggleAll.onDown();
-  await settle();
+  await env.settle(); // the hotkey does not await its toggle
   game.keybindings.reg.toggleAll.onDown();
-  await settle();
+  await env.settle(); // the hotkey does not await its toggle
   assert.equal(env.state(), ORIG);
 });
 
@@ -127,7 +124,7 @@ test("report menu: GM only, attached once, opens reports with scene context", as
   await menus[0].items[0].onClick();
   const reports = env.logged.filter(e => e.level === "report");
   assert.equal(reports[0]?.msg, "unclear");
-  assert.equal(reports[0].data.scene, env.scene.id);
+  assert.equal(reports[0].data.scene, canvas.scene.id);
   assert.equal(reports[0].data.walls, 5);
   assert.equal(reports[1]?.msg, "error");
 });

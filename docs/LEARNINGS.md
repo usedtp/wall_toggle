@@ -5,8 +5,10 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 ## CI and tests
 - CI is the shared usedtp workflow, pinned by SHA in .github/workflows/check.yml (the `uses` SHA and `ci-ref` must match the `usedtp-logger` devDependency SHA). Required status check name: "check / check". `npm install` once before `npm test`. (2026-12-11)
 - The repo is named wall_toggle but the module id is wall-movement-toggle: logs, flags, `game.modules` and result files use the id; GitHub URLs and the logger dry run use the repo name. (2026-12-11)
-- tests/helpers/env.mjs adds scenes with walls to the shared kit. `env.fresh(walls)` puts a new scene on the canvas per test; scene and wall writes fire updateScene, updateWall and createWall hooks, and `env.failWallUpdate = n` makes the n-th wall update throw. The module registers hooks at import, so call setup() once per file, before importing scripts. (2026-12-11)
-- A toggle started by a hotkey is not awaited; a test must wait for it to finish (`settle()` in tests/main.test.mjs) or the next test meets the busy lock and does nothing. (2026-12-11, two tests failed until fixed)
+- tests/helpers/env.mjs is test kit v2 (`installWorld`) plus wall constants, keybindings and scene controls (KIT-GAP lines). `env.fresh(walls)` puts a new kit Scene with Wall documents on the canvas per test; writes are real kit documents, so updateScene, updateWall and createWall fire as in Foundry. `env.failWallUpdate = n` makes the n-th wall update call throw; `env.addWalls` creates walls with fixed ids (keepId). The module registers hooks at import, so call setup() once per file, before importing scripts. (2026-12-11)
+- Kit v2 documents have no schema defaults: a Wall created without `door` had `door` undefined, so the walls mode skipped it and the self-test run on the mock failed. env.mjs fills Foundry's Wall defaults in a preCreateWall hook (KIT-GAP). (2026-12-11, failed until fixed)
+- In tests the scene under test is `canvas.scene`; `env.scene` is the kit's scene builder. (2026-12-11)
+- A toggle started by a hotkey is not awaited; a test must wait for it to finish (`await env.settle()`, from the kit) or the next test meets the busy lock and does nothing. (2026-12-11, two tests failed until fixed)
 - The repo copy of module.json has no `download`; the release workflow writes url, manifest, download, bugs, readme and changelog into the released copy. (2026-12-11)
 
 ## Mode switch (1.4.0)
@@ -29,6 +31,6 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - tests/selftest.test.mjs runs the live suite on the mock with a fake `t` (collision from wall segments). Change it when a step is added. (2026-12-11)
 
 ## Logger adapter (1.6.0)
-- scripts/diag.mjs is usedtp-logger templates/diag.mjs with only MODULE_ID and TITLE set; CI checks it because the logger minimum is 1.9.0. It reaches the logger through `UsedtpLogger.forModule`, so tests/helpers/env.mjs bridges forModule to the kit's logger stub. (2026-12-11, 2 tests failed until bridged)
+- scripts/diag.mjs is usedtp-logger templates/diag.mjs with only MODULE_ID and TITLE set; CI checks it because the logger minimum is 1.9.0. It reaches the logger through `UsedtpLogger.forModule`; kit v2 sets that up, so env.mjs has no bridge of its own. (2026-12-11)
 - WT-10 bug: the old adapter's fallback `report()` answered "queued" when usedtp Logger was missing and nothing was kept. The template answers "not-saved". Source: Foundry modules review (shared template fault). (2026-12-11)
 - Self-test and world state (backlog item 10): the suite works only on the kit's sandbox scene and sandbox actors, and sets no world setting; a non-active GM's toggle sends the sandbox scene id, so nothing outside the sandbox changes. (2026-12-11, read of scripts/selftest.mjs and core.mjs)
