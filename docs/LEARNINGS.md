@@ -22,3 +22,8 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - WT-8: walls drawn during a mode still blocked, and edits to saved walls were undone at restore. Fixed in 1.4.0. Source: Foundry modules review. (2026-12-11)
 - WT-9: an ignored toggle (busy, no scene) returned before refreshing the toolbar, so the button showed a mode the scene was not in. Fixed in 1.4.0. Source: Foundry modules review. (2026-12-11)
 - WT-4: the self-test fired dnd5e's blocking hook itself, so it passed on any system and would not notice dnd5e renaming the hook. Replaced in 1.4.0 by a real path check. Source: Foundry modules review. (2026-12-11)
+
+## Layout and dry run (1.5.0)
+- scripts/core.mjs: mode switch, GM request, wall sync, report context; nothing runs on import. scripts/main.mjs: hooks, buttons, hotkeys, api only. scripts/id.mjs: the module id. (2026-12-11)
+- The self-test imports ./core.mjs, so the installed suite drives the installed core and a logger dry run (`UsedtpLogger.selfTest.dryRun({ repo: "wall_toggle", sha })`) drives the branch core. The createWall/updateWall and dnd5e hooks stay the installed module's in a dry run: a branch change to them shows only after a release. (2026-12-11)
+- tests/selftest.test.mjs runs the live suite on the mock with a fake `t` (collision from wall segments). Change it when a step is added. (2026-12-11)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- usedtp Logger can dry-run a branch of this module: scripts/selftest.mjs exports `dryRunSetup()`, and the self-test drives the scripts/core.mjs next to it.
+- Self-test split into three parts ("walls", "all", "dnd5e") that each start and end with the mode off, so one part can be run or resumed alone.
+- Code split: scripts/core.mjs holds the mode switch with no side effects; scripts/main.mjs only wires hooks, buttons and hotkeys. No change in behaviour.
+
 ## 1.4.0
 - Safer mode switch: one scene write and one wall write. If the wall write fails, the mode and saved list are put back, so no original wall setting is lost.
 - Toggles from an Assistant GM are made by the active GM, one at a time, so two GMs toggling at once can no longer overwrite the saved walls.
