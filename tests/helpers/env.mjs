@@ -31,7 +31,12 @@ export function setup(o = {}) {
     ...o
   });
   gmRequest._reset();
-  globalThis.UsedtpLogger = { gm: { register: gmRequest.registerGMRequest, request: gmRequest.requestGM } };
+  // scripts/diag.mjs (the logger template) asks UsedtpLogger.forModule; route it to the kit's logger stub.
+  const logger = game.modules.get("usedtp-logger").api;
+  globalThis.UsedtpLogger = {
+    gm: { register: gmRequest.registerGMRequest, request: gmRequest.requestGM },
+    forModule: (id, opt) => logger.register(id, opt)
+  };
   // Real English strings, so tests compare the text players see. A missing key comes back as the key.
   game.i18n.localize = k => { const v = foundry.utils.getProperty(LANG, k); return typeof v === "string" ? v : k; };
   game.scenes.get = id => (env.scene?.id === id ? env.scene : undefined);
