@@ -9,6 +9,8 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - Kit v2 documents have no schema defaults: a Wall created without `door` had `door` undefined, so the walls mode skipped it and the self-test run on the mock failed. env.mjs fills Foundry's Wall defaults in a preCreateWall hook (KIT-GAP). (2026-12-11, failed until fixed)
 - In tests the scene under test is `canvas.scene`; `env.scene` is the kit's scene builder. (2026-12-11)
 - A toggle started by a hotkey is not awaited; a test must wait for it to finish (`await env.settle()`, from the kit) or the next test meets the busy lock and does nothing. (2026-12-11, two tests failed until fixed)
+- Coverage floor is on: coverage-baseline.json holds each scripts/ file's whole-percent of lines run by Node tests; CI fails when a file drops below it or a new scripts/ file is loaded by no test. After adding tests, raise it with `node node_modules/usedtp-logger/ci/coverage.mjs --write`. selftest.mjs stays below 100: the dnd5e path probe runs only in a live dnd5e world. (2026-12-11)
+- All tests are node:test and none waits on a real timer: the module starts no timers, and the hotkey toggle and wall syncs finish in microtasks, so `env.settle()` or `core.flush()` is enough and fake timers are not needed. (2026-12-11, read of scripts/)
 - The repo copy of module.json has no `download`; the release workflow writes url, manifest, download, bugs, readme and changelog into the released copy. (2026-12-11)
 
 ## Mode switch (1.4.0)
