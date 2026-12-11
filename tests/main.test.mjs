@@ -137,3 +137,31 @@ test("without usedtp Logger a report says it was not saved (WT-10)", async () =>
     assert.equal(await log().report("error", {}), "not-saved");
   } finally { globalThis.UsedtpLogger = keep; }
 });
+
+test("a mode change on a scene not on the canvas shows no notice", async () => {
+  env.fresh(WALLS);
+  const other = env.scene({ name: "Other scene", view: false });
+  env.notes.length = 0;
+  await other.update({ [`flags.${MODULE}.mode`]: "all" });
+  await env.settle();
+  assert.equal(env.notes.length, 0);
+});
+
+test("the canvas becoming ready redraws the buttons for a GM only", async () => {
+  env.fresh(WALLS);
+  const before = env.renders;
+  await env.fire("canvasReady");
+  assert.equal(env.renders, before + 1);
+  env.setUser("p1");
+  await env.fire("canvasReady");
+  assert.equal(env.renders, before + 1);
+});
+
+test("a wall update the module marks as its own is not synced again", async () => {
+  env.fresh(WALLS);
+  await api().setMode("all");
+  await canvas.scene.updateEmbeddedDocuments("Wall", [{ _id: "w1", move: 10 }], { [MODULE]: true });
+  await env.settle();
+  assert.equal(canvas.scene.walls.get("w1").move, 10);
+  assert.deepEqual(new Map(env.saved()).get("w1"), NORMAL);
+});

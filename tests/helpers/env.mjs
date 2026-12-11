@@ -33,6 +33,9 @@ export function setup(o = {}) {
   env.renders = 0;
   ui.controls = { render() { env.renders++; } };
 
+  // KIT-GAP: the kit's logger stub stores the 2nd argument of warn/info/debug as `err`; the real Logger's
+  // warn(msg, data) has no err. Read an entry's data through this until the kit is fixed.
+  env.entryData = e => e && (e.level === "error" ? e.data : e.data ?? e.err);
   /** Run every hook registered under name, as Foundry does, and wait for async handlers. */
   env.fire = async (name, ...a) => { Hooks.callAll(name, ...a); await env.settle(); };
   /** The toolbar the GM would see (tokens layer). */
