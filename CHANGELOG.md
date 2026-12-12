@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+- Self-test, dnd5e part: not run when dnd5e's Movement Automation setting is not Full, since creatures never block movement then and the mode has nothing to change. The message says so.
+- Self-test, dnd5e part: when dnd5e does not check the creature, the failure names the dnd5e version, the setting, the token class and whether another module replaced dnd5e's path check. Each step also checks where the path ends, not only the blockers.
+- No change to the mode itself: dnd5e 6.0.0 to 6.1.2 still use the hook this module clears.
+
 ## 1.6.0
 - Uses usedtp Logger's shipped adapter (scripts/diag.mjs from its template). Without usedtp Logger, a report now says it was not saved instead of claiming it was queued.
 - Requires usedtp Logger 1.9.0 or newer.

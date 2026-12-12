@@ -37,6 +37,13 @@ function fakeKit() {
     ok(v, m) { if (!v) throw new Error(m); },
     equal(a, b, m) { if (a !== b) throw new Error(`${m}: ${a} !== ${b}`); },
     notRun(reason) { throw new NotRun(reason); },
+    // Sandbox actors and tokens: plain data with the fields the probe reads; the token's path check is the test's.
+    async actor(data) { return { ...data }; },
+    async token(actor, { x, y }) {
+      const doc = { actor, _source: { x, y }, width: 1, height: 1, shape: 4, parent: canvas.scene };
+      doc.object = new t.TokenClass(doc);
+      return doc;
+    },
     skip(reason) { steps.push({ skip: reason }); }
   };
   return t;
@@ -62,4 +69,57 @@ test("the self-test passes walls and all, and does not run dnd5e off dnd5e", asy
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "all").length, 3);
   assert.equal(t.steps.filter(s => s.feature === "dnd5e" && s.pass === null).length, 3);
   assert.equal(env.mode(), null);
+});
+
+// A dnd5e-like path check: every square after the start is checked for a blocking creature through dnd5e's hook, and
+// the path stops before the first square a creature still blocks after every listener ran.
+class Token5e {
+  constructor(doc) { this.document = doc; }
+  constrainMovementPath(points) {
+    const occupant = { name: "occupant" };
+    const g = canvas.scene.grid.size, path = [points[0]];
+    for (let x = points[0].x + g; x <= points.at(-1).x; x += g) {
+      const found = new Set(x === points[0].x + g ? [occupant] : []);
+      Hooks.callAll("dnd5e.determineOccupiedGridSpaceBlocking", {}, this, { preview: false }, found);
+      if (found.size) return [path, true];
+      path.push({ ...points[0], x });
+    }
+    return [path, false];
+  }
+}
+class OtherToken { constrainMovementPath(points) { return [points, false]; } }
+
+async function dnd5eRun(automation, TokenClass) {
+  game.system.id = "dnd5e";
+  game.system.version = "6.1.2";
+  globalThis.dnd5e = { canvas: { Token5e } };
+  await game.settings.set("dnd5e", "movementAutomation", automation);
+  const t = fakeKit();
+  t.TokenClass = TokenClass;
+  await selftest.suite(t);
+  return t.steps.filter(s => s.feature === "dnd5e");
+}
+
+test("dnd5e with Movement Automation off for creatures: the dnd5e part is not run, and says why", async () => {
+  const steps = await dnd5eRun("noBlocking", Token5e);
+  assert.equal(steps.length, 3);
+  for (const s of steps) {
+    assert.equal(s.pass, null);
+    assert.match(s.error, /Movement Automation setting is "noBlocking"/);
+  }
+});
+
+test("dnd5e with Movement Automation Full: the creature blocks, the mode lets the path through, off blocks again", async () => {
+  const steps = await dnd5eRun("full", Token5e);
+  assert.deepEqual(steps.map(s => [s.pass, s.error]), [[true, undefined], [true, undefined], [true, undefined]]);
+  assert.equal(env.mode(), null);
+});
+
+test("dnd5e path check replaced by another module: the dnd5e part fails and names the cause", async () => {
+  const steps = await dnd5eRun("full", OtherToken);
+  assert.equal(steps.length, 3);
+  for (const s of steps) {
+    assert.equal(s.pass, false);
+    assert.match(s.error, /dnd5e 6\.1\.2, Movement Automation "full", token class OtherToken, path check replaced by another module/);
+  }
 });
