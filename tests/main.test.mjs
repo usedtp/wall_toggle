@@ -20,7 +20,7 @@ test("ready exposes the api and registers the self-test", async () => {
 
 test("walls mode: walls stop blocking, doors still block, button lit", async () => {
   env.fresh(WALLS);
-  game.keybindings.reg.toggleWalls.onDown();
+  game.keybindings.actions.get(`${MODULE}.toggleWalls`).onDown();
   await env.settle(); // the hotkey does not await its toggle
   assert.equal(env.state(), "w1:0 w2:0 d1:20 d2:20 n1:0");
   const t = env.tools();
@@ -81,9 +81,9 @@ test("dnd5e: tokens stop blocking only while a mode is on", async () => {
 
 test("a hotkey press on the lit mode restores the walls", async () => {
   env.fresh(WALLS);
-  game.keybindings.reg.toggleAll.onDown();
+  game.keybindings.actions.get(`${MODULE}.toggleAll`).onDown();
   await env.settle(); // the hotkey does not await its toggle
-  game.keybindings.reg.toggleAll.onDown();
+  game.keybindings.actions.get(`${MODULE}.toggleAll`).onDown();
   await env.settle(); // the hotkey does not await its toggle
   assert.equal(env.state(), ORIG);
 });
