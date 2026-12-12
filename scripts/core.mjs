@@ -25,18 +25,28 @@ export function covers(mode, wall) {
   return mode === "all" || (mode === "walls" && wall.door === CONST.WALL_DOOR_TYPES.NONE);
 }
 
+/** Walls the GM opened by area (selected walls, doors included), as a Set of wall ids. Independent of the mode. */
+export function getArea(scene = canvas?.scene) {
+  return new Set(scene?.getFlag(MODULE, "area") ?? []);
+}
+
+/** Is anything on this scene open: a mode or an area? */
+export const isOpen = scene => !!getMode(scene) || getArea(scene).size > 0;
+
 /**
  * What a switch to target writes. Pure: reads the scene, changes nothing. The saved list is built from the old one,
  * so a wall saved earlier keeps its first original value, and the list is never empty partway through.
+ * A wall is open when the mode covers it or it is in the area.
+ * @param {Set<string>} [area] wall ids open by area; default the scene's current area
  * @returns {{ saved: Array<[string, number]>, walls: Array<{_id: string, move: number}> }}
  */
-export function planMode(scene, target) {
+export function planMode(scene, target, area = getArea(scene)) {
   const NONE = CONST.WALL_MOVEMENT_TYPES.NONE;
   const old = new Map(scene.getFlag(MODULE, "saved") ?? []);
   const saved = [], walls = [];
   for (const w of scene.walls) {
     const original = old.has(w.id) ? old.get(w.id) : w.move;
-    if (covers(target, w)) {
+    if (covers(target, w) || area.has(w.id)) {
       if (original === NONE) continue;
       saved.push([w.id, original]);
       if (w.move !== NONE) walls.push({ _id: w.id, move: NONE });
@@ -56,24 +66,38 @@ function serial(job) {
 }
 
 /**
- * Switch a scene to target, on the active GM only. One scene write (saved list and mode), then one wall write.
- * If the wall write fails, the old saved list and mode are put back, so the flag never claims a mode the walls are not in.
+ * Switch a scene to a mode and an area, on the active GM only. One scene write (saved list, mode, area), then one wall
+ * write. If the wall write fails, the old flags are put back, so the flags never claim a state the walls are not in.
+ * A key left out of next keeps its current value, read when the job runs.
+ * @param {{ mode?: "walls"|"all"|null, area?: string[] }} next
  */
-function applyMode(scene, target) {
+function applyState(scene, next) {
   return serial(async () => {
-    const current = getMode(scene);
-    if (current === target) return;
-    const before = { saved: scene.getFlag(MODULE, "saved") ?? [], mode: current ?? "" };
-    const plan = planMode(scene, target);
-    await scene.update({ [`flags.${MODULE}.saved`]: plan.saved, [`flags.${MODULE}.mode`]: target ?? "" });
+    const current = getMode(scene), currentArea = [...getArea(scene)];
+    const mode = "mode" in next ? next.mode : current;
+    const area = "area" in next ? next.area.filter(id => scene.walls.has(id)) : currentArea;
+    const modeChanges = current !== mode;
+    const areaChanges = area.length !== currentArea.length || !area.every(id => currentArea.includes(id));
+    if (!modeChanges && !areaChanges) return;
+    // Only the flags that change are written, so the updateScene notice can tell a mode change from an area change.
+    const flags = (saved, m, a) => ({
+      [`flags.${MODULE}.saved`]: saved,
+      ...(modeChanges ? { [`flags.${MODULE}.mode`]: m ?? "" } : {}),
+      ...(areaChanges ? { [`flags.${MODULE}.area`]: a } : {})
+    });
+    const before = flags(scene.getFlag(MODULE, "saved") ?? [], current, currentArea);
+    const plan = planMode(scene, mode, new Set(area));
+    await scene.update(flags(plan.saved, mode, area));
     try {
       if (plan.walls.length) await scene.updateEmbeddedDocuments("Wall", plan.walls, OWN);
     } catch (err) {
-      await scene.update({ [`flags.${MODULE}.saved`]: before.saved, [`flags.${MODULE}.mode`]: before.mode });
+      await scene.update(before);
       throw err;
     }
   });
 }
+
+const applyMode = (scene, target) => applyState(scene, { mode: target });
 
 /**
  * Keep a wall created or edited while a mode is on in step with the mode (active GM only): a new wall the mode
@@ -84,7 +108,7 @@ export function syncWall(wall) {
   return serial(async () => {
     const scene = wall.parent;
     const mode = getMode(scene);
-    if (!scene || !mode || !scene.walls.has(wall.id) || !covers(mode, wall)) return;
+    if (!scene || !scene.walls.has(wall.id) || !(covers(mode, wall) || getArea(scene).has(wall.id))) return;
     const NONE = CONST.WALL_MOVEMENT_TYPES.NONE;
     if (wall.move === NONE) return;
     const saved = new Map(scene.getFlag(MODULE, "saved") ?? []);
@@ -120,6 +144,34 @@ export async function setMode(target) {
   }
 }
 
+/**
+ * Stop the given walls on the current scene from blocking movement (doors too), whatever the mode; null or [] restores
+ * them. Replaces the scene's area. Any GM may call it; the active GM makes the change, as for setMode.
+ * @param {string[]|null} ids wall ids, usually the walls the GM selected on the Walls layer
+ */
+export async function setArea(ids) {
+  const scene = canvas?.scene;
+  try {
+    if (!scene || !game.user?.isGM) return;
+    const area = [...new Set((ids ?? []).filter(id => typeof id === "string" && scene.walls.has(id)))];
+    if (isActiveGM()) return await applyState(scene, { area });
+    const gm = gmHelper();
+    const r = gm ? await gm.request(MODULE, "setArea", { sceneId: scene.id, ids: area }) : { ok: false, reason: "no-helper" };
+    if (!r.ok) {
+      log().warn("area not done by the active GM", { reason: r.reason, walls: area.length, scene: scene.id });
+      ui.notifications.warn(L("noGM"));
+    }
+  } catch (err) {
+    log().error("area", err, { walls: ids?.length, scene: scene?.id });
+    ui.notifications.error(L("failed"));
+  } finally {
+    refreshControls();
+  }
+}
+
+/** Most walls one area request may name. */
+const MAX_AREA = 2000;
+
 /** The active GM's side of a toggle another GM asked for. */
 export function registerRequests() {
   const gm = gmHelper();
@@ -130,6 +182,17 @@ export function registerRequests() {
       && typeof data.sceneId === "string" && !!game.scenes?.get(data.sceneId)
       && (data.target === null || MODES.has(data.target)),
     handler: async ({ sceneId, target }) => { await applyMode(game.scenes.get(sceneId), target); return true; },
+    limit: 20
+  });
+  gm.register(MODULE, "setArea", {
+    validate: (data, sender) => {
+      if (!sender?.isGM || !data || typeof data !== "object") return false;
+      if (!Object.keys(data).every(k => k === "sceneId" || k === "ids")) return false;
+      const scene = typeof data.sceneId === "string" ? game.scenes?.get(data.sceneId) : null;
+      return !!scene && Array.isArray(data.ids) && data.ids.length <= MAX_AREA
+        && data.ids.every(id => typeof id === "string" && scene.walls.has(id));
+    },
+    handler: async ({ sceneId, ids }) => { await applyState(game.scenes.get(sceneId), { area: ids }); return true; },
     limit: 20
   });
 }
@@ -145,10 +208,10 @@ export const RESTORE_SETTING = { combat: "restoreOnCombat", scene: "restoreOnSce
  * @returns {Promise<boolean>} true when walls were restored
  */
 export async function restoreScene(scene, reason) {
-  if (!scene || !isActiveGM() || !getMode(scene)) return false;
+  if (!scene || !isActiveGM() || !isOpen(scene)) return false;
   if (!game.settings.get(MODULE, RESTORE_SETTING[reason])) return false;
   try {
-    await applyMode(scene, null);
+    await applyState(scene, { mode: null, area: [] });
   } catch (err) {
     log().error("auto restore", err, { scene: scene.id, reason });
     return false;
@@ -188,6 +251,7 @@ export function reportContext() {
     walls: walls.length,
     blocking: walls.filter(w => w.move !== CONST.WALL_MOVEMENT_TYPES.NONE).length,
     saved: (scene?.getFlag(MODULE, "saved") ?? []).length,
+    area: getArea(scene).size,
     busy: pending > 0
   };
 }

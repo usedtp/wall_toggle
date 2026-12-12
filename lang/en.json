@@ -8,11 +8,16 @@
       "all": {
         "name": "Toggle walls and doors",
         "hint": "Walls and closed doors stop blocking movement on the current scene. Press again to restore."
+      },
+      "area": {
+        "name": "Toggle selected walls",
+        "hint": "The walls selected on the Walls layer stop blocking movement, doors included. Press again to restore them."
       }
     },
     "tool": {
       "walls": "Walls Don't Block (doors still block). Right-click to report.",
-      "all": "Walls and Doors Don't Block. Right-click to report."
+      "all": "Walls and Doors Don't Block. Right-click to report.",
+      "area": "Selected Walls Don't Block (drag a box on the Walls layer first). Right-click to report."
     },
     "menu": {
       "error": "Report error",
@@ -21,7 +26,9 @@
     "notice": {
       "all": "Walls, doors and tokens no longer block movement.",
       "walls": "Walls and tokens no longer block movement. Doors still do.",
-      "off": "Walls, doors and tokens block movement again."
+      "off": "Walls, doors and tokens block movement again.",
+      "area": "{count} walls in one area no longer block movement.",
+      "areaOff": "The walls in the area block movement again."
     },
     "failed": "Wall Movement Toggle failed. The error is in usedtp Logger.",
     "noGM": "Wall Movement Toggle: no active GM could make the change. Try again.",
@@ -38,6 +45,9 @@
     "restored": {
       "combat": "Combat started: walls on {scene} block movement again.",
       "scene": "Another scene is active: walls on {scene} block movement again."
+    },
+    "area": {
+      "none": "Select walls first: drag a box around them on the Walls layer, then press the button again."
     }
   }
 }

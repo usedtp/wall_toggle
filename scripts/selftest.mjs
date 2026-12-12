@@ -4,7 +4,7 @@
  * walls mode, switch to walls-and-doors mode, exact restore, collision, a wall drawn while a mode is on, and on
  * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it). The
  * dnd5e part is not run when dnd5e's Movement Automation setting is not Full, because creatures never block then.
- * "restore" starts a combat with no combatants on the sandbox scene and checks the walls restore on their own.
+ * "area" opens one selected door apart from the mode. "restore" starts a combat with no combatants on the sandbox scene and checks the walls restore on their own.
  * Features "walls", "all" and "dnd5e" each start and end with the mode off, so `only` and `resume` can run one.
  * The suite drives the core.mjs next to it: the installed one normally, the branch one in a logger dry run. The wall
  * and dnd5e hooks stay the installed module's in a dry run (main.mjs is not loaded twice).
@@ -163,6 +163,35 @@ export async function suite(t) {
       t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
       await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
       if (drawn) t.equal(scene.walls.get(drawn.id).move, NORMAL, "wall drawn during the mode blocks again");
+    });
+  });
+
+  await t.feature("area", async () => {
+    await t.step("area: the selected door stops blocking, the wall outside the area still blocks", async () => {
+      await off();
+      await api.setArea([door.id]);
+      await t.waitFor(() => api.getArea(scene).has(door.id), { message: "area set" });
+      t.equal(scene.walls.get(door.id).move, NONE, "door in the area lets movement through");
+      t.equal(scene.walls.get(wall.id).move, NORMAL, "wall outside the area still blocks");
+      await t.waitFor(() => !blocked(leftDoor, rightDoor), { message: "no collision through the door" });
+      t.ok(blocked(left, right), "collision at the wall outside the area");
+    });
+
+    await t.step("area: the scene mode on and off leaves the area open", async () => {
+      await api.setMode("walls");
+      await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
+      t.equal(scene.walls.get(wall.id).move, NONE, "wall opened by the mode");
+      await off();
+      t.equal(scene.walls.get(wall.id).move, NORMAL, "wall blocks again");
+      t.equal(scene.walls.get(door.id).move, NONE, "door in the area still open");
+    });
+
+    await t.step("area: toggling the area off restores every wall exactly", async () => {
+      await api.setArea(null);
+      await t.waitFor(() => api.getArea(scene).size === 0, { message: "area cleared" });
+      t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
+      t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
+      await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
     });
   });
 

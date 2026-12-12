@@ -67,6 +67,7 @@ test("the self-test passes walls and all, and does not run dnd5e off dnd5e", asy
   assert.deepEqual(failed, []);
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "walls").length, 3);
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "all").length, 3);
+  assert.equal(t.steps.filter(s => s.pass === true && s.feature === "area").length, 3);
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "restore").length, 1);
   assert.equal(t.steps.filter(s => s.feature === "dnd5e" && s.pass === null).length, 3);
   assert.equal(env.mode(), null);
