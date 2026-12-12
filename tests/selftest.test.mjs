@@ -67,6 +67,7 @@ test("the self-test passes walls and all, and does not run dnd5e off dnd5e", asy
   assert.deepEqual(failed, []);
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "walls").length, 3);
   assert.equal(t.steps.filter(s => s.pass === true && s.feature === "all").length, 3);
+  assert.equal(t.steps.filter(s => s.pass === true && s.feature === "restore").length, 1);
   assert.equal(t.steps.filter(s => s.feature === "dnd5e" && s.pass === null).length, 3);
   assert.equal(env.mode(), null);
 });
@@ -99,6 +100,17 @@ async function dnd5eRun(automation, TokenClass) {
   await selftest.suite(t);
   return t.steps.filter(s => s.feature === "dnd5e");
 }
+
+test("restore: with the combat setting off, the step is not run and says why", async () => {
+  game.system.id = "pf2e";
+  await game.settings.set("wall-movement-toggle", "restoreOnCombat", false);
+  const t = fakeKit();
+  try { await selftest.suite(t); } finally { await game.settings.set("wall-movement-toggle", "restoreOnCombat", true); }
+  const [step] = t.steps.filter(s => s.feature === "restore");
+  assert.equal(step.pass, null);
+  assert.match(step.error, /Restore walls when combat starts/);
+  assert.equal(env.mode(), null);
+});
 
 test("dnd5e with Movement Automation off for creatures: the dnd5e part is not run, and says why", async () => {
   const steps = await dnd5eRun("noBlocking", Token5e);

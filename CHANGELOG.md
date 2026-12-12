@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+- Walls restore on their own when a combat starts on a scene with a mode on (the combat's scene and every combatant's scene), so a forgotten toggle never leaves the party walking through walls in the next fight. Stepping back to round 1 does not count as a start.
+- Walls restore on their own on every other scene when the GM activates a scene.
+- Two world settings, both on by default: "Restore walls when combat starts" and "Restore walls when another scene becomes active". The GM gets a notice naming the scene each time.
+- Self-test: new "restore" part starts an empty combat on the hidden scene and checks every wall is restored exactly.
+
 ## 1.6.1
 - Self-test, dnd5e part: not run when dnd5e's Movement Automation setting is not Full, since creatures never block movement then and the mode has nothing to change. The message says so.
 - Self-test, dnd5e part: when dnd5e does not check the creature, the failure names the dnd5e version, the setting, the token class and whether another module replaced dnd5e's path check. Each step also checks where the path ends, not only the blockers.

@@ -3,7 +3,7 @@
 // file, before importing scripts: the module registers its hooks on the globals that exist at import time.
 // Call env.fresh() per test for a new scene on the canvas.
 import { readFileSync } from "node:fs";
-import { installWorld, Scene } from "usedtp-logger/test-kit";
+import { installWorld, Scene, Combat } from "usedtp-logger/test-kit";
 
 const LANG = JSON.parse(readFileSync(new URL("../../lang/en.json", import.meta.url), "utf8"));
 
@@ -20,6 +20,7 @@ export function setup(o = {}) {
   });
   // Real English strings, so tests compare the text players see. A missing key comes back as the key.
   game.i18n.localize = k => { const v = foundry.utils.getProperty(LANG, k); return typeof v === "string" ? v : k; };
+  game.i18n.format = (k, data = {}) => game.i18n.localize(k).replace(/{(\w+)}/g, (m, n) => n in data ? String(data[n]) : m);
   // KIT-GAP: wall constants, keybindings and the scene controls app are not in the kit.
   Object.assign(CONST, {
     WALL_MOVEMENT_TYPES: { NONE, LIMITED: 10, NORMAL },
@@ -31,6 +32,8 @@ export function setup(o = {}) {
   Hooks.on("preCreateWall", wall => {
     for (const [k, v] of Object.entries({ move: NORMAL, sight: NORMAL, light: NORMAL, sound: NORMAL, door: 0, ds: 0, dir: 0 })) wall[k] ??= v;
   });
+  // KIT-GAP: Combat#startCombat. Foundry's sends { round: 1, turn: 0 } with no direction; the self-test calls it.
+  Combat.prototype.startCombat ??= async function () { await this.update({ round: 1, turn: 0 }); return this; };
   game.keybindings = { reg: {}, register(m, k, opt) { this.reg[k] = opt; } };
   env.renders = 0;
   ui.controls = { render() { env.renders++; } };

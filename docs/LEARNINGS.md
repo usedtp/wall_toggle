@@ -22,6 +22,12 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - tests/helpers/env.mjs uses the real lang/en.json for `game.i18n.localize`, so tests compare the text players see. (2026-12-11)
 - dnd5e 6.0.0 to 6.1.2 (checked in each release zip) still call `dnd5e.determineOccupiedGridSpaceBlocking` from `Token5e#constrainMovementPath` and `findMovementPath`, but only when the world setting `dnd5e.movementAutomation` is "full" (default) and the mover is a creature. With "noBlocking" or "none" creatures never block, the hook never fires, and the mode has nothing to do. The self-test reads the setting and does not run the dnd5e part then. (2026-12-12, dnd5e source read)
 
+## Auto restore (1.7.0)
+- Combat start is read from `updateCombat` on the active GM: `changes.round === 1` and `options.direction !== -1`. Not `combatStart`, which fires only in the browser that pressed Begin Combat, and not `changes.turn`, which Foundry's diff drops when turn was already 0. Inferred from Foundry v12/v13 Combat#startCombat ({round: 1, turn: 0}, no direction) and previousRound/previousTurn (direction -1); the live "restore" self-test step confirms it on v14. Unconfirmed until a live run: whether v14's startCombat refuses a combat with no combatants. (2026-12-12)
+- Combats may be unlinked (scene null): `combatScenes` uses the linked scene, every combatant's `sceneId`, else the active scene. (2026-12-12)
+- Scene change = `updateScene` with `changes.active === true` on the active GM; every other scene with a mode is restored. Viewing a scene without activating it does not count, so GM prep on another scene does not close the players' walls. (2026-12-12)
+- tests/helpers/env.mjs: `game.i18n.format` fills {name} from the real lang strings; `Combat#startCombat` is a KIT-GAP. (2026-12-12)
+
 ## Bugs found
 - WT-3: a switch wrote the saved list as `[]` partway through and rebuilt it from the walls as they were; a second GM's toggle or a failed wall write could lose original wall settings for good. Fixed in 1.4.0. Source: Foundry modules review. (2026-12-11)
 - WT-8: walls drawn during a mode still blocked, and edits to saved walls were undone at restore. Fixed in 1.4.0. Source: Foundry modules review. (2026-12-11)
