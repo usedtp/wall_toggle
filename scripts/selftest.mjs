@@ -4,6 +4,7 @@
  * walls mode, switch to walls-and-doors mode, exact restore, collision, a wall drawn while a mode is on, and on
  * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it). The
  * dnd5e part is not run when dnd5e's Movement Automation setting is not Full, because creatures never block then.
+ * "restore" starts a combat with no combatants on the sandbox scene and checks the walls restore on their own.
  * Features "walls", "all" and "dnd5e" each start and end with the mode off, so `only` and `resume` can run one.
  * The suite drives the core.mjs next to it: the installed one normally, the branch one in a logger dry run. The wall
  * and dnd5e hooks stay the installed module's in a dry run (main.mjs is not loaded twice).
@@ -162,6 +163,26 @@ export async function suite(t) {
       t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
       await t.waitFor(() => blocked(left, right) && blocked(leftDoor, rightDoor), { message: "wall and door block again" });
       if (drawn) t.equal(scene.walls.get(drawn.id).move, NORMAL, "wall drawn during the mode blocks again");
+    });
+  });
+
+  await t.feature("restore", async () => {
+    await t.step("walls restore on their own when combat starts on the scene", async () => {
+      if (!game.settings.get(MODULE, core.RESTORE_SETTING.combat)) t.notRun("the world setting \"Restore walls when combat starts\" is off");
+      await off();
+      await api.setMode("all");
+      await t.waitFor(() => api.getMode(scene) === "all", { message: "mode all" });
+      const combat = await getDocumentClass("Combat").create({ scene: scene.id });
+      try {
+        await combat.startCombat();
+        t.equal(combat.round, 1, "combat started");
+        await t.waitFor(() => !api.getMode(scene), { message: "walls restored when combat started" });
+        await core.flush();
+        t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
+        t.equal((scene.getFlag(MODULE, "saved") ?? []).length, 0, "nothing left saved");
+      } finally {
+        await combat.delete();
+      }
     });
   });
 

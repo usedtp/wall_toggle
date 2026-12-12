@@ -134,6 +134,44 @@ export function registerRequests() {
   });
 }
 
+/** World settings that turn each automatic restore on or off. */
+export const RESTORE_SETTING = { combat: "restoreOnCombat", scene: "restoreOnScene" };
+
+/**
+ * Turn the mode off on a scene because something happened at the table (combat started, another scene became active),
+ * so a GM who forgot cannot leave walls open. Active GM only, and only when the world setting for that trigger is on.
+ * @param {Scene} scene
+ * @param {"combat"|"scene"} reason
+ * @returns {Promise<boolean>} true when walls were restored
+ */
+export async function restoreScene(scene, reason) {
+  if (!scene || !isActiveGM() || !getMode(scene)) return false;
+  if (!game.settings.get(MODULE, RESTORE_SETTING[reason])) return false;
+  try {
+    await applyMode(scene, null);
+  } catch (err) {
+    log().error("auto restore", err, { scene: scene.id, reason });
+    return false;
+  }
+  log().info("walls restored", { scene: scene.id, reason });
+  ui.notifications.info(game.i18n.format(`WMT.restored.${reason}`, { scene: scene.name }));
+  if (scene.id === canvas?.scene?.id) refreshControls();
+  return true;
+}
+
+/**
+ * Scenes a combat is fought on: its linked scene and the scene of every combatant's token. With neither (an unlinked
+ * combat with no combatants yet), the active scene.
+ */
+export function combatScenes(combat) {
+  const ids = new Set();
+  const linked = combat?.scene;
+  if (linked) ids.add(typeof linked === "string" ? linked : linked.id);
+  for (const c of combat?.combatants ?? []) if (c.sceneId) ids.add(c.sceneId);
+  if (!ids.size && game.scenes?.active) ids.add(game.scenes.active.id);
+  return [...ids].map(id => game.scenes?.get(id)).filter(Boolean);
+}
+
 /** Rebuild the toolbar so button states match the scene. */
 export function refreshControls() {
   ui.controls?.render({ reset: true });

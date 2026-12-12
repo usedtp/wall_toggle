@@ -9,6 +9,7 @@ Foundry VTT module for v14. Requires [usedtp Logger](https://github.com/usedtp/u
 - GM and Assistant GM only. An Assistant GM's toggle is made by the active GM, so two GMs never overwrite each other.
 - Walls drawn while a mode is on follow the mode and are restored with the rest.
 - Players get a notice when it changes.
+- Walls restore on their own when combat starts on the scene, or when another scene becomes active, so a forgotten toggle never carries into the next fight. Each can be turned off in Configure Settings > Wall Movement Toggle.
 
 ## Use
 
@@ -21,7 +22,7 @@ Foundry VTT module for v14. Requires [usedtp Logger](https://github.com/usedtp/u
 
 ## Self-test
 
-On the first load of each new version, usedtp Logger runs a self-test on a hidden scene: both modes, collision through walls and doors, the dnd5e token rule, and exact restore. The GM gets a whispered result.
+On the first load of each new version, usedtp Logger runs a self-test on a hidden scene: both modes, collision through walls and doors, the dnd5e token rule, exact restore, and the restore when a combat starts (it starts and deletes an empty combat on the hidden scene). The GM gets a whispered result.
 
 ## Install
 

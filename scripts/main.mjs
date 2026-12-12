@@ -1,6 +1,6 @@
 import { log } from "./diag.mjs";
 import { MODULE_ID as MODULE } from "./id.mjs";
-import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM } from "./core.mjs";
+import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM, restoreScene, combatScenes, RESTORE_SETTING } from "./core.mjs";
 import { suite } from "./selftest.mjs";
 
 const L = key => game.i18n.localize(`WMT.${key}`);
@@ -35,6 +35,16 @@ Hooks.on("renderSceneControls", (app, html) => {
 });
 
 Hooks.once("init", () => {
+  for (const [reason, key] of Object.entries(RESTORE_SETTING)) {
+    game.settings.register(MODULE, key, {
+      name: `WMT.setting.${reason}.name`,
+      hint: `WMT.setting.${reason}.hint`,
+      scope: "world",
+      config: true,
+      type: Boolean,
+      default: true
+    });
+  }
   for (const [key, mode] of [["toggleWalls", "walls"], ["toggleAll", "all"]]) {
     game.keybindings.register(MODULE, key, {
       name: `WMT.key.${mode}.name`,
@@ -102,3 +112,14 @@ Hooks.on("dnd5e.determineOccupiedGridSpaceBlocking", (gridSpace, token, options,
   if (getMode(scene) && typeof found?.clear === "function") found.clear();
 });
 
+
+// Walls restore on their own when combat starts (round 1, not a step back from round 2) or another scene becomes
+// active, so a forgotten toggle cannot carry into the next fight. Only the active GM writes; restoreScene checks.
+Hooks.on("updateCombat", (combat, changes, options) => {
+  if (changes?.round !== 1 || options?.direction === -1 || !isActiveGM()) return;
+  for (const scene of combatScenes(combat)) restoreScene(scene, "combat");
+});
+Hooks.on("updateScene", (scene, changes) => {
+  if (changes?.active !== true || !isActiveGM()) return;
+  for (const other of game.scenes) if (other.id !== scene.id && getMode(other)) restoreScene(other, "scene");
+});
