@@ -32,6 +32,7 @@ One line each: what happens, what to do, date, how checked. Shared usedtp facts 
 - The area is a scene flag `area` (wall ids), apart from `mode`. A wall is open when the mode covers it or it is in the area; `planMode(scene, mode, area)` and `applyState(scene, { mode, area })` handle both, so the saved list and rollback are shared. Only flags that change are written, so updateScene can tell a mode change from an area change for the notice. (2026-12-12)
 - The area comes from `canvas.walls.controlled` (the GM's drag box on the Walls layer), so the button is on the Walls toolbar only. Inferred from Foundry v12/v13 PlaceablesLayer; live check: select walls and press. tests/helpers/env.mjs `env.select(ids)` sets canvas.walls (KIT-GAP). (2026-12-12)
 - GM request "setArea" { sceneId, ids }: GM sender only, ids must be walls on that scene, at most 2000. (2026-12-12)
+- Coverage of core.mjs fell to 98 with the area; the floor stays 100: the Assistant GM warning and player paths of setArea got tests instead. (2026-12-12)
 - A wall edit inside an area was ignored at first because the updateWall hook checked only the mode; it checks `isOpen(scene)` now. (2026-12-12, failed until fixed)
 
 ## Bugs found

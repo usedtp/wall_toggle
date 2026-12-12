@@ -181,3 +181,21 @@ test("the report includes the number of walls in the area", async () => {
   await api().setArea(["w1", "w3"]);
   assert.equal(api().reportContext().area, 2);
 });
+
+test("when the active GM's area change fails, the Assistant GM is warned and it is logged", async () => {
+  env.fresh(WALLS);
+  env.notes.length = env.logged.length = 0;
+  env.failWallUpdate = 1;
+  await asGM2(() => api().setArea(["w1"]));
+  assert.deepEqual(env.area(), []);
+  assert.equal(env.state(), ORIG);
+  assert.ok(env.notes.some(n => n.type === "warning" && n.message === game.i18n.localize("WMT.noGM")));
+  assert.ok(env.logged.some(e => e.level === "warn" && e.msg === "area not done by the active GM"));
+});
+
+test("a player's call to setArea changes nothing", async () => {
+  env.fresh(WALLS);
+  env.setUser("p1");
+  try { await api().setArea(["w1"]); } finally { env.setUser("gm1"); }
+  assert.equal(env.state(), ORIG);
+});
