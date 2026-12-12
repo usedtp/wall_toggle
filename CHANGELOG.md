@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+- Combat start is now any move from round 0 to a round above 0, not only to round 1. In a live run on Foundry v14 an empty combat came back on round 2 after Begin Combat, so a start that skips round 1 would not have restored the walls. A step back between rounds still never restores.
+- Self-test: the "restore" step checks that the combat started, not that it is on round 1.
+
 ## 1.8.0
 - Toggle walls in one area: select walls on the Walls layer (drag a box around a room or corridor), then press the new square button on the Walls toolbar or its hotkey. Only those walls stop blocking movement, doors included. Press again to restore them exactly. With nothing selected, the button says how to select.
 - The area is separate from the two modes: turning a mode off leaves the area open, and clearing the area leaves the mode on. A wall in both keeps its first original setting. Tokens still block in an area alone.

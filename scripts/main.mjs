@@ -1,6 +1,6 @@
 import { log } from "./diag.mjs";
 import { MODULE_ID as MODULE } from "./id.mjs";
-import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM, restoreScene, combatScenes, RESTORE_SETTING, getArea, setArea, isOpen } from "./core.mjs";
+import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM, restoreScene, combatScenes, RESTORE_SETTING, noteCombat, startsCombat, getArea, setArea, isOpen } from "./core.mjs";
 import { suite } from "./selftest.mjs";
 
 const L = key => game.i18n.localize(`WMT.${key}`);
@@ -152,10 +152,13 @@ Hooks.on("dnd5e.determineOccupiedGridSpaceBlocking", (gridSpace, token, options,
 });
 
 
-// Walls restore on their own when combat starts (round 1, not a step back from round 2) or another scene becomes
-// active, so a forgotten toggle cannot carry into the next fight. Only the active GM writes; restoreScene checks.
+// Walls restore on their own when combat starts (round 0 to above 0) or another scene becomes active, so a
+// forgotten toggle cannot carry into the next fight. Every client tracks combats; only the active GM writes.
+Hooks.once("ready", () => { for (const c of game.combats ?? []) noteCombat(c); });
+Hooks.on("createCombat", combat => noteCombat(combat));
+Hooks.on("deleteCombat", combat => noteCombat(combat, true));
 Hooks.on("updateCombat", (combat, changes, options) => {
-  if (changes?.round !== 1 || options?.direction === -1 || !isActiveGM()) return;
+  if (!startsCombat(combat, changes, options) || !isActiveGM()) return;
   for (const scene of combatScenes(combat)) restoreScene(scene, "combat");
 });
 Hooks.on("updateScene", (scene, changes) => {

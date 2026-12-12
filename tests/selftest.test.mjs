@@ -102,6 +102,18 @@ async function dnd5eRun(automation, TokenClass) {
   return t.steps.filter(s => s.feature === "dnd5e");
 }
 
+test("restore: passes when Foundry takes the empty combat past round 1 at once (WT-13)", async () => {
+  game.system.id = "pf2e";
+  const Combat = getDocumentClass("Combat");
+  const start = Combat.prototype.startCombat;
+  Combat.prototype.startCombat = async function () { await this.update({ round: 1, turn: 0 }); await this.update({ round: 2 }); return this; };
+  const t = fakeKit();
+  try { await selftest.suite(t); } finally { Combat.prototype.startCombat = start; }
+  const [step] = t.steps.filter(s => s.feature === "restore");
+  assert.equal(step.pass, true, step.error);
+  assert.equal(env.mode(), null);
+});
+
 test("restore: with the combat setting off, the step is not run and says why", async () => {
   game.system.id = "pf2e";
   await game.settings.set("wall-movement-toggle", "restoreOnCombat", false);

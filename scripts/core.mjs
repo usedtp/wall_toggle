@@ -222,6 +222,27 @@ export async function restoreScene(scene, reason) {
   return true;
 }
 
+/** Whether each combat had started (round above 0) when last seen in this browser. */
+const startedCombats = new Map();
+
+/** Remember whether a combat has started (on ready and createCombat), or forget it (deleteCombat). */
+export function noteCombat(combat, gone = false) {
+  if (gone) startedCombats.delete(combat?.id);
+  else if (combat?.id) startedCombats.set(combat.id, (combat.round ?? 0) > 0);
+}
+
+/**
+ * Did this update start the combat: round 0 before, above 0 now? Read on every client so a GM who becomes the active
+ * GM already knows. Foundry v14 can take an empty combat past round 1 at once (WT-13), so the round number is not used.
+ * A combat never seen before counts as starting only on a move to round 1 that is not a step back.
+ */
+export function startsCombat(combat, changes, options) {
+  const now = (combat?.round ?? 0) > 0;
+  const was = startedCombats.has(combat?.id) ? startedCombats.get(combat.id) : !(changes?.round === 1 && options?.direction !== -1);
+  noteCombat(combat);
+  return now && !was;
+}
+
 /**
  * Scenes a combat is fought on: its linked scene and the scene of every combatant's token. With neither (an unlinked
  * combat with no combatants yet), the active scene.

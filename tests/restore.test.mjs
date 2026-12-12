@@ -136,3 +136,35 @@ test("restoreScene does nothing on a scene with no mode", async () => {
   assert.equal(await core.restoreScene(scene, "combat"), false);
   assert.equal(env.state(), ORIG);
 });
+
+test("a combat that goes from round 0 straight to round 2 still counts as started", async () => {
+  const scene = await openScene();
+  const combat = await Combat().create({ scene: scene.id, round: 0, turn: 0 });
+  await combat.update({ round: 2, turn: 0 });
+  await env.settle();
+  await core.flush();
+  assert.equal(env.mode(), null);
+  assert.equal(env.state(), ORIG);
+});
+
+test("a combat started, then moved on a round at once, restores once", async () => {
+  const scene = await openScene();
+  const combat = await startCombat({ scene: scene.id });
+  assert.equal(env.mode(), null);
+  await api().setMode("walls");
+  await combat.update({ round: 2 }, { direction: 1 });
+  await env.settle();
+  await core.flush();
+  assert.equal(env.mode(), "walls");
+});
+
+test("a combat put back to round 0 and started again restores again", async () => {
+  const scene = await openScene();
+  const combat = await startCombat({ scene: scene.id });
+  await combat.update({ round: 0 });
+  await api().setMode("all");
+  await combat.update({ round: 1, turn: 0 });
+  await env.settle();
+  await core.flush();
+  assert.equal(env.mode(), null);
+});
