@@ -204,7 +204,8 @@ export async function suite(t) {
       const combat = await getDocumentClass("Combat").create({ scene: scene.id });
       try {
         await combat.startCombat();
-        t.equal(combat.round, 1, "combat started");
+        // Foundry v14 may take an empty combat straight past round 1 (WT-13): started is all that matters here.
+        t.ok((combat.round ?? 0) >= 1, `combat started (round ${combat.round})`);
         await t.waitFor(() => !api.getMode(scene), { message: "walls restored when combat started" });
         await core.flush();
         t.equal(JSON.stringify(moves()), JSON.stringify(before.moves), "movement restored");
