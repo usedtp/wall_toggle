@@ -3,5 +3,5 @@
   "scripts/diag.mjs": 72,
   "scripts/id.mjs": 100,
   "scripts/main.mjs": 100,
-  "scripts/selftest.mjs": 76
+  "scripts/selftest.mjs": 100
 }

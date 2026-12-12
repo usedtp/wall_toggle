@@ -2,7 +2,8 @@
  * Live self-test, run by usedtp Logger in the GM's browser once per module version.
  * On a hidden scene with a plain wall, a door, a wall that already lets movement through and a sight-only setting:
  * walls mode, switch to walls-and-doors mode, exact restore, collision, a wall drawn while a mode is on, and on
- * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it).
+ * dnd5e a real path between two creatures (dnd5e must still call its blocking hook, and the mode must clear it). The
+ * dnd5e part is not run when dnd5e's Movement Automation setting is not Full, because creatures never block then.
  * Features "walls", "all" and "dnd5e" each start and end with the mode off, so `only` and `resume` can run one.
  * The suite drives the core.mjs next to it: the installed one normally, the branch one in a logger dry run. The wall
  * and dnd5e hooks stay the installed module's in a dry run (main.mjs is not loaded twice).
@@ -15,6 +16,7 @@
 async function probePath(mover, occupant) {
   const token = mover.object;
   if (typeof token?.constrainMovementPath !== "function") return { missing: "Token#constrainMovementPath" };
+  const target = occupant._source.x + mover.parent.grid.size;
   const g = mover.parent.grid.size;
   const point = x => ({ x, y: mover._source.y, elevation: 0, width: mover.width, height: mover.height, shape: mover.shape, action: "walk", snapped: true, explicit: true, checkpoint: true });
   const seen = { fired: 0, blockers: 0 };
@@ -24,10 +26,32 @@ async function probePath(mover, occupant) {
   });
   try {
     const [path, constrained] = token.constrainMovementPath([point(mover._source.x), point(occupant._source.x + g)], {});
-    return { ...seen, constrained: !!constrained, end: path?.at(-1)?.x };
+    const end = path?.at(-1)?.x;
+    return { ...seen, constrained: !!constrained, end, reached: end === target };
   } finally {
     Hooks.off("dnd5e.determineOccupiedGridSpaceBlocking", id);
   }
+}
+
+/**
+ * dnd5e only checks creatures in a path when its world setting "Movement Automation" is Full. With "No Blocking" or
+ * "None", creatures never block, so the mode has nothing to change and the dnd5e part is not run. Returns why, or null.
+ */
+export function creatureBlockingOff() {
+  let auto;
+  try { auto = game.settings.get("dnd5e", "movementAutomation"); } catch { return null; }
+  if (!auto || auto === "full") return null;
+  return `dnd5e's Movement Automation setting is "${auto}", so creatures never block movement in this world and the mode has nothing to change. Set it to Full to run this part.`;
+}
+
+/** What to look at when dnd5e did not check the creature: versions, the setting, and whether another module replaced the path check. */
+function pathDiagnosis(token) {
+  let auto;
+  try { auto = game.settings.get("dnd5e", "movementAutomation"); } catch { auto = "not registered"; }
+  const own = globalThis.dnd5e?.canvas?.Token5e?.prototype?.constrainMovementPath;
+  const mine = token?.constrainMovementPath;
+  const who = !own ? "dnd5e.canvas.Token5e not found" : mine === own ? "dnd5e's own" : "replaced by another module";
+  return `dnd5e ${game.system.version}, Movement Automation "${auto}", token class ${token?.constructor?.name}, path check ${who}`;
 }
 
 import { MODULE_ID as MODULE } from "./id.mjs";
@@ -71,9 +95,11 @@ export async function suite(t) {
   }
   const probe = async () => {
     if (!mover) t.notRun("not dnd5e");
+    const off = creatureBlockingOff();
+    if (off) t.notRun(off);
     const r = await probePath(mover, occupant);
     if (r.missing) t.notRun(`this Foundry has no ${r.missing}`);
-    t.ok(r.fired > 0, "dnd5e calls dnd5e.determineOccupiedGridSpaceBlocking when a path crosses a creature");
+    t.ok(r.fired > 0, `dnd5e checks the creature's square for blocking when a path crosses it (${pathDiagnosis(mover.object)})`);
     return r;
   };
   const left = { x: 300, y: 300 }, right = { x: 700, y: 300 };
@@ -144,6 +170,7 @@ export async function suite(t) {
       await off();
       const r = await probe();
       t.ok(r.blockers > 0, "dnd5e finds the hostile creature as a blocker");
+      t.ok(r.constrained && !r.reached, "the path stops before the creature");
     });
 
     await t.step("dnd5e: the creature does not block the path while a mode is on", async () => {
@@ -151,13 +178,14 @@ export async function suite(t) {
       await t.waitFor(() => api.getMode(scene) === "walls", { message: "mode walls" });
       const r = await probe();
       t.equal(r.blockers, 0, "no blocking creature left while the mode is on");
-      t.ok(!r.constrained, "path through the creature's square is not cut short");
+      t.ok(!r.constrained && r.reached, "the path goes through the creature's square to the end");
     });
 
     await t.step("dnd5e: the creature blocks the path again after the mode is off", async () => {
       await off();
       const r = await probe();
       t.ok(r.blockers > 0, "dnd5e finds the hostile creature as a blocker");
+      t.ok(r.constrained && !r.reached, "the path stops before the creature");
     });
   });
 }

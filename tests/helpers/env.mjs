@@ -23,7 +23,9 @@ export function setup(o = {}) {
   // KIT-GAP: wall constants, keybindings and the scene controls app are not in the kit.
   Object.assign(CONST, {
     WALL_MOVEMENT_TYPES: { NONE, LIMITED: 10, NORMAL },
-    WALL_DOOR_TYPES: { NONE: 0, DOOR, SECRET: 2 }
+    WALL_DOOR_TYPES: { NONE: 0, DOOR, SECRET: 2 },
+    // KIT-GAP: token dispositions, for the self-test's dnd5e sandbox tokens.
+    TOKEN_DISPOSITIONS: { SECRET: -2, HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1 }
   });
   // KIT-GAP: kit documents have no schema defaults. Foundry's WallDocument fills these, and covers() reads door.
   Hooks.on("preCreateWall", wall => {
