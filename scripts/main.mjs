@@ -1,6 +1,6 @@
 import { log } from "./diag.mjs";
 import { MODULE_ID as MODULE } from "./id.mjs";
-import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM, restoreScene, combatScenes, RESTORE_SETTING } from "./core.mjs";
+import { getMode, setMode, syncWall, registerRequests, refreshControls, reportContext, isActiveGM, restoreScene, combatScenes, RESTORE_SETTING, getArea, setArea, isOpen } from "./core.mjs";
 import { suite } from "./selftest.mjs";
 
 const L = key => game.i18n.localize(`WMT.${key}`);
@@ -10,12 +10,27 @@ function pressMode(target) {
   return setMode(getMode() === target ? null : target);
 }
 
+/**
+ * Area button and hotkey: with an area open, restore it; otherwise open the walls selected on the Walls layer.
+ * With no wall selected, say how to select one.
+ */
+function pressArea() {
+  if (getArea().size) return setArea(null);
+  const ids = (canvas?.walls?.controlled ?? []).map(w => w.document?.id ?? w.id).filter(Boolean);
+  if (!ids.length) {
+    ui.notifications.warn(L("area.none"));
+    refreshControls();
+    return;
+  }
+  return setArea(ids);
+}
+
 /** Right-click either toolbar button: Report error or Report unclear. Attached once per toolbar element. */
 function attachReportMenu(root) {
   if (!(root instanceof HTMLElement) || root.dataset.wmtReportMenu) return;
   root.dataset.wmtReportMenu = "1";
   const report = category => log().guard("report menu", () => log().openReport(category, reportContext()));
-  new foundry.applications.ux.ContextMenu.implementation(root, '[data-tool="wmtWalls"], [data-tool="wmtAll"]', [
+  new foundry.applications.ux.ContextMenu.implementation(root, '[data-tool="wmtWalls"], [data-tool="wmtAll"], [data-tool="wmtArea"]', [
     { label: L("menu.error"), icon: '<i class="fa-solid fa-triangle-exclamation"></i>', onClick: () => report("error") },
     { label: L("menu.unclear"), icon: '<i class="fa-solid fa-circle-question"></i>', onClick: () => report("unclear") }
   ], { jQuery: false, fixed: true });
@@ -23,7 +38,7 @@ function attachReportMenu(root) {
 
 Hooks.once("ready", () => {
   log().info("ready");
-  game.modules.get(MODULE).api = { getMode, setMode, reportContext };
+  game.modules.get(MODULE).api = { getMode, setMode, getArea, setArea, reportContext };
   try {
     (game.modules.get("usedtp-logger")?.api ?? globalThis.UsedtpLogger)?.selfTest?.register(MODULE, suite, { title: "Wall Movement Toggle" });
   } catch (err) { log().error("self-test register", err); }
@@ -54,6 +69,13 @@ Hooks.once("init", () => {
       onDown: () => { pressMode(mode); return true; }
     });
   }
+  game.keybindings.register(MODULE, "toggleArea", {
+    name: "WMT.key.area.name",
+    hint: "WMT.key.area.hint",
+    editable: [],
+    restricted: true,
+    onDown: () => { pressArea(); return true; }
+  });
   try { registerRequests(); } catch (err) { log().error("register GM request", err); }
 });
 
@@ -84,15 +106,32 @@ Hooks.on("getSceneControlButtons", (controls) => {
       visible: true,
       onChange: (event, active) => setMode(active ? "all" : (getMode() === "all" ? null : getMode()))
     };
+    // Selecting walls happens on the Walls layer, so the area button lives there only.
+    if (layer === "walls") group.tools.wmtArea = {
+      name: "wmtArea",
+      title: L("tool.area"),
+      icon: "fa-solid fa-vector-square",
+      order: base + 2,
+      toggle: true,
+      active: getArea().size > 0,
+      visible: true,
+      onChange: () => pressArea()
+    };
   }
 });
 
 // Tell everyone on the scene when the state changes, and keep the buttons in sync.
+// A mode change gets the mode notice; an area change on its own gets the area notice.
 Hooks.on("updateScene", (scene, changes) => {
-  if (!foundry.utils.hasProperty(changes, `flags.${MODULE}.mode`)) return;
+  const modeChanged = foundry.utils.hasProperty(changes, `flags.${MODULE}.mode`);
+  const areaChanged = foundry.utils.hasProperty(changes, `flags.${MODULE}.area`);
+  if (!modeChanged && !areaChanged) return;
   if (scene.id !== canvas?.scene?.id) return;
-  const mode = getMode(scene);
-  ui.notifications.info(L(`notice.${mode ?? "off"}`));
+  if (modeChanged) ui.notifications.info(L(`notice.${getMode(scene) ?? "off"}`));
+  else {
+    const count = getArea(scene).size;
+    ui.notifications.info(count ? game.i18n.format("WMT.notice.area", { count }) : L("notice.areaOff"));
+  }
   if (game.user.isGM) refreshControls();
 });
 
@@ -102,7 +141,7 @@ Hooks.on("canvasReady", () => { if (game.user.isGM) refreshControls(); });
 Hooks.on("createWall", wall => { if (isActiveGM() && getMode(wall.parent)) syncWall(wall); });
 Hooks.on("updateWall", (wall, changes, options) => {
   if (options?.[MODULE] || !("move" in (changes ?? {})) || changes.move === CONST.WALL_MOVEMENT_TYPES.NONE) return;
-  if (isActiveGM() && getMode(wall.parent)) syncWall(wall);
+  if (isActiveGM() && isOpen(wall.parent)) syncWall(wall);
 });
 
 // dnd5e: while either mode is on, other creatures' tokens don't block movement either.
@@ -121,5 +160,5 @@ Hooks.on("updateCombat", (combat, changes, options) => {
 });
 Hooks.on("updateScene", (scene, changes) => {
   if (changes?.active !== true || !isActiveGM()) return;
-  for (const other of game.scenes) if (other.id !== scene.id && getMode(other)) restoreScene(other, "scene");
+  for (const other of game.scenes) if (other.id !== scene.id && isOpen(other)) restoreScene(other, "scene");
 });

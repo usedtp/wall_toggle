@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+- Toggle walls in one area: select walls on the Walls layer (drag a box around a room or corridor), then press the new square button on the Walls toolbar or its hotkey. Only those walls stop blocking movement, doors included. Press again to restore them exactly. With nothing selected, the button says how to select.
+- The area is separate from the two modes: turning a mode off leaves the area open, and clearing the area leaves the mode on. A wall in both keeps its first original setting. Tokens still block in an area alone.
+- Combat start and activating another scene restore the area too. An Assistant GM's area is made by the active GM. The report includes the number of walls in the area.
+- Self-test: new "area" part opens one door apart from the mode and checks exact restore.
+
 ## 1.7.0
 - Walls restore on their own when a combat starts on a scene with a mode on (the combat's scene and every combatant's scene), so a forgotten toggle never leaves the party walking through walls in the next fight. Stepping back to round 1 does not count as a start.
 - Walls restore on their own on every other scene when the GM activates a scene.

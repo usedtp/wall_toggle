@@ -73,6 +73,17 @@ export function setup(o = {}) {
     });
     return scene;
   };
+  /** KIT-GAP: canvas.walls. Select walls on the Walls layer, as a GM's drag box would: placeables with a document. */
+  env.select = (ids = []) => {
+    canvas.walls = { controlled: ids.map(id => ({ id, document: canvas.scene.walls.get(id) })) };
+  };
+  env.area = () => canvas.scene.getFlag(MODULE, "area") ?? [];
+  /** The toolbar the GM would see on the Walls layer. */
+  env.wallTools = () => {
+    const c = { tokens: { tools: {} }, walls: { tools: {} } };
+    Hooks.callAll("getSceneControlButtons", c);
+    return c.walls.tools;
+  };
   /** Make walls on the canvas scene with the ids given, as Foundry does on paste (keepId), firing createWall. */
   env.addWalls = datas => canvas.scene.createEmbeddedDocuments("Wall", datas, { keepId: true });
   /** "id:move" for every wall, in creation order. */
