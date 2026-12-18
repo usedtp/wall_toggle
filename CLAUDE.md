@@ -13,6 +13,7 @@ Foundry VTT v14 module (repo wall_toggle, module id wall-movement-toggle): two G
 - Before each commit: `npm run check` runs what CI runs (syntax, lint, tests, module.json and CHANGELOG, coverage floor).
 - Setup: tests/helpers/env.mjs on the shared kit v2 (`installWorld` from `usedtp-logger/test-kit`); `env.fresh(walls)` per test, the scene under test is `canvas.scene`. Never mock `game`, `ui`, `Hooks`, `foundry` or `CONFIG` in a test file; add what the kit lacks to the helper with a `KIT-GAP:` comment.
 - A hotkey toggle is not awaited by the module: `await env.settle()` after it. Wall syncs run in a queue: `await core.flush()` after a wall create or edit.
+- Live self-test steps: write new ones with `t.check` (the list form: place, do, expect, never; usedtp-logger README, "Live steps: the list form"), copied from the closest passing step (`node node_modules/usedtp-logger/ci/live-steps.mjs --like "<words>"`). CI step livesteps refuses fixed waits (setTimeout, pause, sleep) in live step files and any rise above live-steps-baseline.json. A new kind of live fault is fixed in the kit, not with a note here.
 
 ## Rules for changes
 - Branch and PR; merge only after the "check / check" CI job passes.
